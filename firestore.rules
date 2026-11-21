@@ -183,5 +183,210 @@ service cloud.firestore {
       allow update: if mine() && okPresence() && request.resource.data.joined == resource.data.joined;
       allow delete: if mine();
     }
+    // ================= STICKER CARNIVAL =================
+    // Finishing a game (signed in with Google) earns tokens; tokens buy goes at the carnival booths; each go gives a sticker.
+    // There is no server code (free plan), so these rules do the referee's job: they work out every payout themselves,
+    // enforce the daily limits, and re-check every sticker draw. Guests (anonymous IDs) can't have a wallet at all.
+    // Days run on Singapore time.
+    function scDay() { return int(math.floor((request.time.toMillis() + 28800000) / 86400000)); }
+    // The sticker lists, in this exact order (the site's 24-carnival.js has the same lists).
+    function scC() { return ['n0','n1','n2','n3','n4','n5','n6','n7','n8','n9','sh-tri','sh-square','sh-pent','sh-hex','sh-oct','sh-star','sh-rhomb','sh-circle','sy0','sy1','sy2','sy3','sy4','sy5']; }
+    function scR() { return ['lg0','lg1','lg2','lg3','lg4','lg5','lg6','lg7','lg8','lg9','lg10','lg11']; }
+    function scS() { return ['q-wiz','q-gold','q-space','q-mint','h-pi','h-inf']; }
+    function scL() { return ['e-flake','e-gift','e-qubi']; }   // Holiday Fair 2026: 15 Nov to 7 Dec (Singapore time)
+    // The draw: the server stamps each go with its own clock, which the pupil's device can't choose. The last two digits of
+    // the millisecond pick the rarity (00-69 common, 70-91 rare, 92-98 super rare, 99 limited), the rest picks the sticker.
+    function scPick(ts) {
+      let ms = ts.toMillis();
+      let r = ms % 100;
+      let i = int(math.floor(ms / 100));
+      let ev = ms >= 1794672000000 && ms < 1796659200000;
+      return r < 70 ? scC()[i % 24] : r < 92 ? scR()[i % 12] : (r < 99 || !ev) ? scS()[i % 6] : scL()[i % 3];
+    }
+    // Tokens for one finished game: needs at least 1 star. Easy 1 (3 stars: 2), Medium 2 (3), Hard 3 (5); games with their own start screen 2 (3).
+    function scPay(p) {
+      return p.stars < 1 ? 0
+        : p.diff == 'easy' ? (p.stars == 3 ? 2 : 1)
+        : p.diff == 'mixed' ? (p.stars == 3 ? 3 : 2)
+        : p.diff == 'hard' ? (p.stars == 3 ? 5 : 3)
+        : (p.stars == 3 ? 3 : 2);
+    }
+
+    // One wallet per pupil: tokens, Glitter, today's counters and which booths' free practice go is used.
+    match /wallets/{uid} {
+      function wBase(d) {
+        return d.keys().hasOnly(['tokens','glitter','day','earned','goes','runs','last','spins','free','notice','lastPlay','claim','swap'])
+          && d.glitter == 0 && d.earned == 0 && d.goes == 0 && d.runs == {} && d.spins == 0 && d.free == {}
+          && d.day is int && d.last is timestamp && d.last <= request.time;
+      }
+      function wNew() { let d = request.resource.data; return wBase(d) && d.tokens == 0 && d.notice == null; }
+      // the admin can give tokens to a pupil who has no wallet yet
+      function wAdminNew() { let d = request.resource.data;
+        return wBase(d) && d.tokens is int && d.tokens > 0 && d.tokens <= 50 && d.notice is map && d.notice.keys().hasOnly(['n','why','at'])
+          && d.notice.n == d.tokens && shortText(d.notice.why, 60) && cleanName(d.notice.why) && d.notice.at == request.time; }
+      function same() { return resource.data.day == scDay(); }
+      // Earning: only in the same save as a brand-new finished-game record. The rules work out the payout from that record.
+      // Each game and level pays twice a day, at most 15 tokens a day, and at least a minute apart.
+      function earnOk() {
+        let o = resource.data;
+        let n = request.resource.data;
+        let pid = n.lastPlay;
+        let p = getAfter(/databases/$(database)/documents/plays/$(pid)).data;
+        let runs = same() ? o.runs : {};
+        let earned = same() ? o.earned : 0;
+        let key = p.game + '|' + p.diff;
+        let cnt = runs.get(key, 0);
+        let room = 15 - earned;
+        let add = scPay(p) <= room ? scPay(p) : room;
+        return n.diff(o).affectedKeys().hasOnly(['tokens','day','earned','runs','last','lastPlay','goes'])
+          && pid is string && !exists(/databases/$(database)/documents/plays/$(pid))
+          && p.uid == request.auth.uid && p.game in maxScore() && p.ts == request.time
+          && (p.stars < 3 || p.max == 0 || p.score * 100 >= p.max * 85)
+          && cnt < 2 && add > 0 && request.time > o.last + duration.value(60, 's')
+          && n.tokens == o.tokens + add && n.earned == earned + add && n.day == scDay()
+          && n.runs.get(key, 0) == cnt + 1 && n.runs.diff(runs).affectedKeys().hasOnly([key])
+          && n.goes == (same() ? o.goes : 0) && n.last == request.time;
+      }
+      // A go at a booth: costs 5 tokens and counts towards 3 goes a day, or uses that booth's one free practice go.
+      // Must be in the same save as the new spins/{uid}_{n} document that the draw is stamped on.
+      function goOk() {
+        let o = resource.data;
+        let n = request.resource.data;
+        let goes = same() ? o.goes : 0;
+        let sp = /databases/$(database)/documents/spins/$(request.auth.uid + '_' + string(n.spins));
+        let booth = getAfter(sp).data.booth;
+        return n.diff(o).affectedKeys().hasOnly(['tokens','goes','day','spins','free','earned','runs'])
+          && n.spins == o.spins + 1 && n.day == scDay()
+          && (same() ? (n.earned == o.earned && n.runs == o.runs) : (n.earned == 0 && n.runs.size() == 0))
+          && !exists(sp) && existsAfter(sp)
+          && ((o.free.get(booth, false) == false && n.free.get(booth, false) == true && n.free.diff(o.free).affectedKeys().hasOnly([booth])
+                && n.tokens == o.tokens && n.goes == goes)
+            || (goes < 3 && o.tokens >= 5 && n.tokens == o.tokens - 5 && n.goes == goes + 1 && n.free == o.free));
+      }
+      // A duplicate sticker turns into 1 Glitter (only once per go).
+      function dupOk() {
+        let o = resource.data;
+        let n = request.resource.data;
+        let sp = /databases/$(database)/documents/spins/$(request.auth.uid + '_' + string(n.claim));
+        let sid = getAfter(sp).data.sid;
+        return n.diff(o).affectedKeys().hasOnly(['glitter','claim']) && n.glitter == o.glitter + 1
+          && get(sp).data.sid == null && sid is string
+          && exists(/databases/$(database)/documents/stickers/$(request.auth.uid + '_' + sid));
+      }
+      // 10 Glitter swap for a common or rare sticker the pupil doesn't have.
+      function swapOk() {
+        let o = resource.data;
+        let n = request.resource.data;
+        let st = /databases/$(database)/documents/stickers/$(request.auth.uid + '_' + n.swap);
+        return n.diff(o).affectedKeys().hasOnly(['glitter','swap']) && o.glitter >= 10 && n.glitter == o.glitter - 10
+          && (n.swap in scC() || n.swap in scR()) && !exists(st) && existsAfter(st);
+      }
+      // The pupil has read the admin's message.
+      function noticeOk() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notice']) && request.resource.data.notice == null; }
+      // The admin gives or takes up to 50 tokens, with a reason the pupil sees. Tokens never go below 0.
+      function adminOk() {
+        let o = resource.data;
+        let n = request.resource.data;
+        return isAdmin() && n.diff(o).affectedKeys().hasOnly(['tokens','notice'])
+          && n.tokens is int && n.tokens >= 0 && n.tokens <= 2000
+          && n.notice is map && n.notice.keys().hasOnly(['n','why','at']) && n.notice.n == n.tokens - o.tokens
+          && n.notice.n != 0 && math.abs(n.notice.n) <= 50 && shortText(n.notice.why, 60) && cleanName(n.notice.why)
+          && n.notice.at == request.time;
+      }
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow create: if (hasAccount() && request.auth.uid == uid && wNew()) || (isAdmin() && wAdminNew());
+      allow update: if (hasAccount() && request.auth.uid == uid && (earnOk() || goOk() || dupOk() || swapOk() || noticeOk())) || adminOk();
+      allow delete: if isAdmin();
+    }
+
+    // One document per carnival go, stamped with the server's time. The sticker is filled in once, and must be the one the time picks.
+    match /spins/{id} {
+      function spNew() {
+        let d = request.resource.data;
+        let w = /databases/$(database)/documents/wallets/$(request.auth.uid);
+        return d.keys().hasOnly(['uid','n','booth','ts','sid']) && d.uid == request.auth.uid && d.n is int
+          && id == request.auth.uid + '_' + string(d.n) && d.booth in ['pond','claw'] && d.ts == request.time && d.sid == null
+          && getAfter(w).data.spins == d.n && get(w).data.spins == d.n - 1;
+      }
+      function spClaim() {
+        let o = resource.data;
+        let n = request.resource.data;
+        let st = /databases/$(database)/documents/stickers/$(request.auth.uid + '_' + n.sid);
+        let w = /databases/$(database)/documents/wallets/$(request.auth.uid);
+        return o.uid == request.auth.uid && o.sid == null && n.diff(o).affectedKeys().hasOnly(['sid']) && n.sid == scPick(o.ts)
+          && ((!exists(st) && existsAfter(st)) || (exists(st) && getAfter(w).data.glitter == get(w).data.glitter + 1));
+      }
+      allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create: if hasAccount() && spNew();
+      allow update: if hasAccount() && spClaim();
+      allow delete: if isAdmin();
+    }
+
+    // The sticker book: one document per sticker a pupil owns (stickers/{uid}_{sticker}). Never changed once written.
+    match /stickers/{id} {
+      function spinGives(d) {
+        let sp = /databases/$(database)/documents/spins/$(request.auth.uid + '_' + string(d.go));
+        return get(sp).data.sid == null && getAfter(sp).data.sid == d.sid;
+      }
+      // Mastery stickers: 3 stars on Hard (Challenge) in every game of a topic. "proof" lists the pupil's own leaderboard entries.
+      function scoreOk(sid, game) {
+        let s = get(/databases/$(database)/documents/scores/$(sid)).data;
+        return s.uid == request.auth.uid && s.game == game && s.diff == 'hard' && s.stars == 3;
+      }
+      function masteryOk(d) {
+        let p = d.proof;
+        return p is list && (
+          (d.sid == 'm-frac' && p.size() == 5 && scoreOk(p[0], 'p4-flip') && scoreOk(p[1], 'p4-share') && scoreOk(p[2], 'p4-target') && scoreOk(p[3], 'p5-pizza') && scoreOk(p[4], 'p5-fgrid'))
+          || (d.sid == 'm-ang' && p.size() == 3 && scoreOk(p[0], 'p4-angles') && scoreOk(p[1], 'p5-angles') && scoreOk(p[2], 'p6-chain'))
+          || (d.sid == 'm-pct' && p.size() == 3 && scoreOk(p[0], 'p5-pshop') && scoreOk(p[1], 'p6-pchange') && scoreOk(p[2], 's1-news'))
+          || (d.sid == 'm-prime' && p.size() == 3 && scoreOk(p[0], 's1-bouncer') && scoreOk(p[1], 's1-split') && scoreOk(p[2], 's1-tables')));
+      }
+      function stOk() {
+        let d = request.resource.data;
+        let w = /databases/$(database)/documents/wallets/$(request.auth.uid);
+        return d.keys().hasOnly(['uid','sid','src','go','ans','proof','ts']) && d.uid == request.auth.uid && d.sid is string
+          && id == request.auth.uid + '_' + d.sid && d.ts == request.time
+          && ((d.src == 'spin' && d.go is int && spinGives(d))
+            || (d.src == 'swap' && getAfter(w).data.swap == d.sid && getAfter(w).data.glitter == get(w).data.glitter - 10)
+            || (d.src == 'mystery' && ((d.sid == 'my-ticket' && d.ans == [12, 45, 3]) || (d.sid == 'my-key' && d.ans == [53, 44, 25])))
+            || (d.src == 'mastery' && masteryOk(d)));
+      }
+      allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create: if hasAccount() && stOk();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Sticker Champions: one public row per pupil. The count can only go up by 1, in the same save as a sticker they didn't have.
+    match /board/{uid} {
+      function bOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['nick','cls','count','ev','top','last','ts'])
+          && shortText(d.nick, 14) && okClass(d.cls) && cleanName(d.nick) && cleanName(d.cls)
+          && d.count is int && d.ev is int && d.top is list && d.top.size() <= 3 && d.last is string && d.ts == request.time;
+      }
+      function bStep() {
+        let o = resource.data;
+        let n = request.resource.data;
+        let st = /databases/$(database)/documents/stickers/$(uid + '_' + n.last);
+        return (n.count == o.count && n.ev == o.ev && n.last == o.last)
+          || (n.count == o.count + 1 && !exists(st) && existsAfter(st) && n.ev == o.ev + (n.last in scL() ? 1 : 0));
+      }
+      allow read: if true;
+      allow create: if hasAccount() && request.auth.uid == uid && bOk() && request.resource.data.count == 0 && request.resource.data.ev == 0 && request.resource.data.last == '';
+      allow update: if hasAccount() && request.auth.uid == uid && bOk() && bStep();
+      allow delete: if isAdmin();
+    }
+
+    // Admin's log of tokens given or taken (with the reason). Only the admin can write or read it.
+    match /tokenlog/{id} {
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['uid','nick','cls','n','why','ts'])
+        && request.resource.data.uid is string && request.resource.data.n is int && request.resource.data.n != 0
+        && math.abs(request.resource.data.n) <= 50 && shortText(request.resource.data.why, 60)
+        && shortText(request.resource.data.nick, 14) && shortText(request.resource.data.cls, 8)
+        && request.resource.data.ts == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
   }
 }

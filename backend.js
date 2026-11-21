@@ -1,6 +1,6 @@
 // Connects the Maths Arcade to Firebase: leaderboards, usage log, online rooms, and optional Google sign-in to save progress.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, deleteDoc, doc, query, where, limit, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, deleteDoc, doc, query, where, limit, serverTimestamp, onSnapshot, writeBatch, increment, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInAnonymously, linkWithPopup, signInWithCredential, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig, teacherEmails } from "./firebase-config.js";
 
@@ -68,6 +68,96 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     return { admin: false, staff: false };
   };
 
+  // ---- Sticker Carnival: wallets/{uid}, spins/{uid}_{n}, stickers/{uid}_{sticker}, board/{uid}. ----
+  // Days run on Singapore time, like the rules. skew keeps this device's clock in step with the server's.
+  let skew = 0;
+  const SGDAY = () => Math.floor((Date.now() + skew + 28800000) / 86400000);
+  const payOf = (p) => p.stars < 1 ? 0 : p.diff === "easy" ? (p.stars === 3 ? 2 : 1) : p.diff === "mixed" ? (p.stars === 3 ? 3 : 2)
+    : p.diff === "hard" ? (p.stars === 3 ? 5 : 3) : (p.stars === 3 ? 3 : 2);
+  const CARN = {
+    W: () => doc(db, "wallets", user.uid), B: () => doc(db, "board", user.uid),
+    // Today's view of a wallet: yesterday's counters count as zero.
+    view(w) { const same = w.day === SGDAY(); return { ...w, goesToday: same ? w.goes : 0, earnedToday: same ? w.earned : 0 }; },
+    async wallet() {
+      if (!user) return null;
+      let s = await getDoc(CARN.W());
+      if (!s.exists()) {
+        const me = myNick(), b = writeBatch(db);
+        b.set(CARN.W(), { tokens: 0, glitter: 0, day: SGDAY(), earned: 0, goes: 0, runs: {}, last: Timestamp.fromMillis(0), spins: 0, free: {}, notice: null });
+        const bs = await getDoc(CARN.B());
+        if (!bs.exists()) b.set(CARN.B(), { nick: clean(me.nick, 14), cls: clean(me.cls, 8), count: 0, ev: 0, top: [], last: "", ts: serverTimestamp() });
+        await b.commit(); s = await getDoc(CARN.W());
+      } else if (!s.data().spins && !CARN.hasBoard) {
+        // a wallet the admin made (tokens given before the first visit) has no Champions row yet
+        const bs = await getDoc(CARN.B()), me = myNick();
+        if (!bs.exists()) await setDoc(CARN.B(), { nick: clean(me.nick, 14), cls: clean(me.cls, 8), count: 0, ev: 0, top: [], last: "", ts: serverTimestamp() });
+        CARN.hasBoard = true;
+      }
+      return CARN.view(s.data());
+    },
+    // Finished game: the play record and the tokens are saved together, so the rules can check the payout.
+    async earn(data) {
+      const w = await CARN.wallet(), d = SGDAY(), same = w.day === d;
+      const runs = same ? { ...(w.runs || {}) } : {}, earned = same ? w.earned : 0, key = data.game + "|" + data.diff, cnt = runs[key] || 0;
+      const pay = payOf(data), add = Math.min(pay, 15 - earned);
+      let why = pay < 1 ? "stars" : cnt >= 2 ? "twice" : add < 1 ? "cap" : (w.last && w.last.toMillis() + 61000 > Date.now() + skew) ? "wait" : "";
+      if (why) { await addDoc(collection(db, "plays"), data); return { earned: 0, why, tokens: w.tokens, earnedToday: earned }; }
+      const pr = doc(collection(db, "plays")), b = writeBatch(db);
+      b.set(pr, data);
+      b.update(CARN.W(), { tokens: w.tokens + add, day: d, earned: earned + add, runs: { ...runs, [key]: cnt + 1 }, last: serverTimestamp(), lastPlay: pr.id, goes: same ? w.goes : 0 });
+      await b.commit();
+      try { const s = await getDoc(CARN.W()); skew = s.data().last.toMillis() - Date.now(); } catch (e) {}
+      return { earned: add, why: add < pay ? "capped" : "", tokens: w.tokens + add, earnedToday: earned + add, runs: cnt + 1 };
+    },
+    // A go at a booth. Returns { n, ms } (ms = the server's time, which picks the sticker) or { err }.
+    async go(booth, wantFree) {
+      const w = await CARN.wallet(), d = SGDAY(), same = w.day === d, goes = same ? w.goes : 0;
+      const free = !!wantFree && !(w.free || {})[booth];
+      if (!free && (goes >= 3 || w.tokens < 5)) return { err: goes >= 3 ? "goes" : "tokens" };
+      const n = w.spins + 1, sr = doc(db, "spins", user.uid + "_" + n), b = writeBatch(db);
+      const upd = { spins: n, day: d };
+      if (!same) { upd.earned = 0; upd.runs = {}; }
+      if (free) upd.free = { ...(w.free || {}), [booth]: true }; else { upd.tokens = w.tokens - 5; upd.goes = goes + 1; }
+      b.update(CARN.W(), upd); b.set(sr, { uid: user.uid, n, booth, ts: serverTimestamp(), sid: null });
+      await b.commit();
+      const ms = (await getDoc(sr)).data().ts.toMillis(); skew = ms - Date.now();
+      return { n, ms, free };
+    },
+    // Opens the prize of go n: a new sticker (book + Champions board) or, if already owned, 1 Glitter.
+    async claim(n, sid, owned, top, isLimited) {
+      const b = writeBatch(db), me = myNick();
+      b.update(doc(db, "spins", user.uid + "_" + n), { sid });
+      if (owned) b.update(CARN.W(), { glitter: increment(1), claim: n });
+      else { b.set(doc(db, "stickers", user.uid + "_" + sid), { uid: user.uid, sid, src: "spin", go: n, ts: serverTimestamp() }); CARN.boardAdd(b, sid, top, isLimited, me); }
+      await b.commit();
+    },
+    boardAdd(b, sid, top, isLimited, me) {
+      b.update(CARN.B(), { count: increment(1), ev: increment(isLimited ? 1 : 0), last: sid, top: top.slice(0, 3), nick: clean(me.nick, 14), cls: clean(me.cls, 8), ts: serverTimestamp() });
+    },
+    // Goes whose prize was never opened (the page closed mid-go).
+    async pending() { const s = await getDocs(query(collection(db, "spins"), where("uid", "==", user.uid), where("sid", "==", null), limit(10)));
+      return s.docs.map(x => ({ n: x.data().n, ms: x.data().ts.toMillis(), booth: x.data().booth })); },
+    async stickers() { const s = await getDocs(query(collection(db, "stickers"), where("uid", "==", user.uid), limit(200)));
+      return s.docs.map(x => ({ sid: x.data().sid, t: x.data().ts ? x.data().ts.toMillis() : 0, src: x.data().src })); },
+    async swap(sid, top) { const b = writeBatch(db), me = myNick();
+      b.update(CARN.W(), { glitter: increment(-10), swap: sid });
+      b.set(doc(db, "stickers", user.uid + "_" + sid), { uid: user.uid, sid, src: "swap", ts: serverTimestamp() });
+      CARN.boardAdd(b, sid, top, false, me); await b.commit(); },
+    async special(sid, src, extra, top) { const b = writeBatch(db), me = myNick();
+      b.set(doc(db, "stickers", user.uid + "_" + sid), { uid: user.uid, sid, src, ...extra, ts: serverTimestamp() });
+      CARN.boardAdd(b, sid, top, false, me); await b.commit(); },
+    // This pupil's own 3-star leaderboard entries (for mastery stickers).
+    async myStars() { const s = await getDocs(query(collection(db, "scores"), where("uid", "==", user.uid), where("stars", "==", 3), limit(500)));
+      return s.docs.map(x => ({ id: x.id, game: x.data().game, diff: x.data().diff })); },
+    async board() { const s = await getDocs(query(collection(db, "board"), where("count", ">", 0), limit(1000)));
+      return s.docs.map(x => ({ uid: x.id, ...x.data(), t: x.data().ts ? x.data().ts.toMillis() : 0 })); },
+    // Keeps the board row's nickname and class in step with the pupil's profile.
+    async rename() { if (!user) return; const me = myNick(), s = await getDoc(CARN.B()); if (!s.exists()) return;
+      const x = s.data(); if (x.nick === clean(me.nick, 14) && x.cls === clean(me.cls, 8)) return;
+      await setDoc(CARN.B(), { ...x, nick: clean(me.nick, 14), cls: clean(me.cls, 8), ts: serverTimestamp() }); },
+    async clearNotice() { await setDoc(CARN.W(), { notice: null }, { merge: true }); }
+  };
+
   window.ARCB = {
     // Feedback from Ask Qubi (guests too). Files arrive already shrunk by the page: [{name, type, data (a data: URL)}].
     feedback: async (f) => { const u = await ensureAuth(); const me = user ? myNick() : null;
@@ -77,13 +167,17 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
         screen: clean(f.screen, 20), files: (f.files || []).slice(0, 2).map(x => ({ name: clean(x.name, 80), type: clean(x.type, 80), data: String(x.data) })),
         status: "new", ts: serverTimestamp() }); },
     // One finished game of a signed-in pupil (guests are never recorded here).
-    play: async (p) => { if (!user) return; return addDoc(collection(db, "plays"), {
+    // Also pays Sticker Carnival tokens when the result earns them (see CARN.earn); returns { earned, why, tokens }.
+    play: async (p) => { if (!user) return; const data = {
       uid: user.uid, nick: clean(p.nick, 14), cls: clean(p.cls, 8), game: clean(p.game, 40), title: clean(p.title, 60), level: clean(p.level, 12),
       strand: clean(p.strand, 12), topic: clean(p.topic, 80), diff: clean(p.diff || "-", 8), mode: clean(p.mode, 8),
       score: Math.round(p.score) || 0, max: Math.round(p.max) || 0, stars: p.stars == null ? -1 : p.stars,
-      res: clean(p.res, 40), rt: clean(p.rt, 120), ts: serverTimestamp() }); },
+      res: clean(p.res, 40), rt: clean(p.rt, 120), ts: serverTimestamp() };
+      try { return await CARN.earn(data); } catch (e) { console.warn("Tokens not added", e); await addDoc(collection(db, "plays"), data); return { earned: 0, why: "error" }; } },
+    // ---- Sticker Carnival (Google sign-in only). The rules in firestore.rules re-check every number written here. ----
+    carn: CARN,
     // Called after the pupil picks or changes their nickname or class.
-    profile: async () => { if (user) return touchUser(user); },
+    profile: async () => { if (user) { CARN.rename().catch(() => {}); return touchUser(user); } },
     // One document per player per game per difficulty, holding their best score only.
     // Stars are kept from the best solo result, so a higher robot/online score never wipes a 3-star solo result.
     // Returns {saved}, {kept} (an equal or better score is already there) or {taken} (that name and class belong to another device).
