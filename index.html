@@ -5437,7 +5437,7 @@ stage.innerHTML=`<div class="bz">
  <div class="bzhead"><p style="margin:0;max-width:60ch">Find the wrecks and recover the gold. Every find needs a correct bearing.</p>
   <div class="bzpurse"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><rect x="2" y="12" width="30" height="16" rx="3" fill="#a0612f"/><path d="M2 14a15 10 0 0 1 30 0z" fill="#c27a3e"/><rect x="2" y="13" width="30" height="3" fill="#f4d58d"/><rect x="14" y="14" width="6" height="7" rx="1" fill="#f4d58d"/></svg><div><b id="bzCoins">0</b><small id="bzRank">Deckhand</small></div></div></div>
  <div class="bztabs" id="bzTabs">
-  <button class="btn" data-m="learn">Briefing: how to get a bearing</button><button class="btn" data-m="m1">1 · Sonar lock</button><button class="btn" data-m="m2">2 · Cross bearings</button><button class="btn" data-m="m3">3 · Return voyage</button><button class="btn" data-m="m4">4 · Navigator's maths</button>
+  <button class="btn" data-m="learn">Briefing: how to get a bearing</button><button class="btn" data-m="hunt">Sonar hunt (game)</button><button class="btn" data-m="m1">1 · Sonar lock</button><button class="btn" data-m="m2">2 · Cross bearings</button><button class="btn" data-m="m3">3 · Return voyage</button><button class="btn" data-m="m4">4 · Navigator's maths</button>
  </div>
  <div class="bzgame">
   <svg class="bzmap" id="bzMap" data-zb="1" viewBox="0 0 600 600" tabindex="0" role="img" aria-label="Sea chart">
@@ -5514,7 +5514,7 @@ function learnMap(){const{A,T,t,step}=L;let s='';
  return s+wreck(T)+ship(A)+(step==0?pulse(A):'')}
 function learnPanel(){const[h,b]=steps[L.step](L.t),last=L.step==steps.length-1;
  return `<h3>Captain's briefing</h3><p class="bzmeta">How to obtain a bearing · Step ${L.step+1} of ${steps.length}</p>${dots(L.step+1,steps.length)}<h4>${h}</h4>${b}
- <div class="bzrow"><button class="btn" data-act="prev" ${L.step==0?'disabled':''}>Back</button><button class="btn primary" data-act="${last?'go1':'next'}">${last?'Start Mission 1':'Next step'}</button><button class="btn" data-act="demo">New example</button></div>`}
+ <div class="bzrow"><button class="btn" data-act="prev" ${L.step==0?'disabled':''}>Back</button><button class="btn primary" data-act="${last?'goH':'next'}">${last?'Play the Sonar hunt':'Next step'}</button><button class="btn" data-act="demo">New example</button></div>`}
 function animArc(){cancelAnimationFrame(L.raf);if(calm){L.anim=L.t;drawMap();return}
  const t0=performance.now(),dur=900+L.t*5,f=now=>{if(!svg.isConnected)return;const k=Math.min(1,(now-t0)/dur);L.anim=L.t*k;drawMap();if(k<1)L.raf=requestAnimationFrame(f)};L.raf=requestAnimationFrame(f)}
 
@@ -5617,17 +5617,86 @@ function m4Check(){const v=readNum(ans());if(!v){M4.fb='Type a number, like 121.
  else if(Math.abs(v.n-norm(M4.t+180))<=0.6)h='That is the bearing of A from T. Stand at A.';
  if(M4.tries>=3){M4.stage='done';M4.fb=`Here is the working:${m4Sol()}`;if(M4.r>=M4.n)setDone()}else M4.fb=h;M4.fc='bad';render()}
 
+/* ---------- Sonar hunt (game) ---------- */
+/* World is in km (x east, y north). The radar view is centred on the ship: 50 px per km, 5 km range. */
+const H=BZ.H||(BZ.H={r:0,n:5,score:0,period:4.2}),CV={x:300,y:300},PX=50;
+const vw=P=>({x:CV.x+(P.x-H.S.x)*PX,y:CV.y-(P.y-H.S.y)*PX});
+const kmd=(P,Q)=>Math.hypot(P.x-Q.x,P.y-Q.y);
+const wpt=(P,b,d)=>({x:P.x+d*Math.sin(b/D),y:P.y+d*Math.cos(b/D)});
+function huntNew(){if(H.r>=H.n){H.r=0;H.score=0}const S={x:0,y:0},W=wpt(S,ri(0,359),1.5+0.5*ri(0,6)+rnd(-.08,.08)),dec=[];
+ const kinds=['rocks','fish','rocks','fish','rocks'];
+ for(let i=0;i<400&&dec.length<ri(4,5);i++){const P=wpt(S,ri(0,359),rnd(1,4.8));if(kmd(P,W)>0.9&&dec.every(q=>kmd(q,P)>0.8))dec.push(Object.assign(P,{k:kinds[dec.length],rot:ri(0,179),seen:false}))}
+ const noise=[];for(let i=0;i<22;i++)noise.push(wpt(S,ri(0,359),rnd(0.4,5)));
+ Object.assign(H,{r:H.r+1,S,W:Object.assign(W,{rot:ri(0,179)}),dec,noise,trail:[],stage:'scan',beam:0,tries:0,taps:0,head:0,sail:null,fb:'',fc:''})}
+function radarStatic(){let s=`<rect width="600" height="600" fill="#021a1d"/><circle cx="300" cy="300" r="262" fill="#032b2a" stroke="#0f5a52" stroke-width="2"/>`;
+ for(let k=1;k<=5;k++){s+=`<circle cx="300" cy="300" r="${k*PX}" fill="none" stroke="rgba(127,240,214,${k==5?.35:.18})" stroke-width="1.2"/>`;const t=pt(CV,112,k*PX-8);s+=`<text x="${t.x}" y="${t.y}" fill="rgba(200,255,240,.7)" font-size="13" text-anchor="middle">${k} km</text>`}
+ for(let a=0;a<360;a+=5){const l=a%30==0?14:a%10==0?9:5,o=pt(CV,a,262),i=pt(CV,a,262-l);s+=`<line x1="${o.x}" y1="${o.y}" x2="${i.x}" y2="${i.y}" stroke="rgba(200,255,240,.8)" stroke-width="${a%30==0?2:1}"/>`}
+ for(let a=0;a<360;a+=30){const t=pt(CV,a,280);s+=`<text class="bzdl" x="${t.x}" y="${t.y}">${f3(a)}</text>`}
+ s+=`<line x1="300" y1="300" x2="300" y2="38" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 6"/>`;
+ let w='';for(let i=0;i<10;i++){const a1=-(i+1)*4,a2=-i*4,A=pt(CV,a1,262),E=pt(CV,a2,262);w+=`<path d="M300 300L${A.x} ${A.y}A262 262 0 0 1 ${E.x} ${E.y}Z" fill="rgba(127,240,214,${(.2*(1-i/10)).toFixed(3)})"/>`}
+ H.wedge=w+`<line x1="300" y1="300" x2="300" y2="38" stroke="#9dffe6" stroke-width="2.5"/>`;
+ return s+`<clipPath id="bzClip"><circle cx="300" cy="300" r="263"/></clipPath><g id="bzHD" clip-path="url(#bzClip)"></g>`}
+function echo(P,op,k,rot){const v=vw(P);if(dist(v,CV)>258)return'';const f=`fill="#9dffe6" opacity="${op.toFixed(3)}"`;
+ if(k=='wreck')return `<ellipse cx="${v.x}" cy="${v.y}" rx="8" ry="3.2" transform="rotate(${rot} ${v.x} ${v.y})" ${f}/><circle cx="${v.x+6}" cy="${v.y-5}" r="1.8" ${f}/>`;
+ if(k=='rocks')return [[0,0,3.4],[6,3,2.6],[-4,5,2.4],[2,-6,2]].map(([dx,dy,r])=>`<circle cx="${v.x+dx}" cy="${v.y+dy}" r="${r}" ${f}/>`).join('');
+ if(k=='fish')return [[0,0],[7,2],[-6,3],[3,-6],[-3,-4],[9,-4]].map(([dx,dy])=>`<circle cx="${v.x+dx}" cy="${v.y+dy}" r="1.6" ${f}/>`).join('');
+ return `<circle cx="${v.x}" cy="${v.y}" r="1.6" ${f}/>`}
+function huntFrame(now){const el=$('bzHD');if(!el)return;
+ if(H.sail){const k=Math.min(1,(now-H.sail.t0)/H.sail.dur),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;H.S={x:H.sail.a.x+(H.sail.b.x-H.sail.a.x)*e,y:H.sail.a.y+(H.sail.b.y-H.sail.a.y)*e};if(k>=1){H.S=H.sail.b;H.sail=null;huntArrive();return}}
+ const sw=calm?null:(now/1000*360/H.period)%360,fade=(P,base)=>{if(sw===null)return base*.6;const b=brg(CV,vw(P)),since=((sw-b+360)%360)/360*H.period;return base*Math.max(0,1-since/2.6)};
+ let s='';
+ for(const g of H.trail){const a=vw(g.a),b=vw(g.b);s+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#f4d58d" stroke-width="2" stroke-dasharray="5 6" opacity=".7"/>`}
+ if(H.sail){const b=vw(H.sail.b);s+=`<circle cx="${b.x}" cy="${b.y}" r="6" fill="none" stroke="#f4d58d" stroke-width="2"/>`}
+ for(const P of H.noise)s+=echo(P,fade(P,.3),'n');
+ for(const P of H.dec){s+=echo(P,fade(P,.6),P.k,P.rot);if(P.seen){const v=vw(P);s+=`<path d="M${v.x-6} ${v.y-6}l12 12m0-12l-12 12" stroke="#ff7a5c" stroke-width="2.5" opacity=".8"/>`}}
+ if(H.stage=='won'){const v=vw(H.W);s+=wreck(v,'')+chest(v)}else{s+=echo(H.W,fade(H.W,.62),'wreck',H.W.rot);if(H.stage!='scan'){const v=vw(H.W);s+=`<circle cx="${v.x}" cy="${v.y}" r="16" fill="none" stroke="#f4d58d" stroke-width="2" stroke-dasharray="5 4"/><text class="bzlbl" style="fill:#f4d58d;font-size:18px" x="${v.x+18}" y="${v.y-14}">Contact</text>`}}
+ if(sw!==null)s+=`<g transform="rotate(${sw.toFixed(2)} 300 300)">${H.wedge}</g>`;
+ if(H.stage=='report'){const e=pt(CV,H.beam,262);s+=`<line x1="300" y1="300" x2="${e.x}" y2="${e.y}" stroke="#ff7a5c" stroke-width="2.5" stroke-dasharray="9 6"/><circle cx="${e.x}" cy="${e.y}" r="6" fill="#ff7a5c"/>`}
+ s+=`<g transform="translate(300 300) rotate(${H.head})"><path d="M0 -17L8 -4V12H-8V-4Z" fill="#ff7a5c" stroke="#fff" stroke-width="1.5"/><rect x="-4" y="-2" width="8" height="7" fill="#eaf7f4"/></g>`;
+ el.innerHTML=s}
+function huntLoop(now){if(BZ.mode!=='hunt'||!svg.isConnected){H.raf=0;return}huntFrame(now);H.raf=requestAnimationFrame(huntLoop)}
+const capt=t=>`<div style="display:flex;gap:10px;align-items:flex-start"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true" style="flex:none"><circle cx="23" cy="27" r="14" fill="#f3c9a0"/><path d="M7 18h32l-4-9H11z" fill="#1d2f4a"/><rect x="6" y="17" width="34" height="4" rx="2" fill="#1d2f4a"/><circle cx="23" cy="13" r="2.5" fill="#f4d58d"/><circle cx="18" cy="27" r="1.8" fill="#222"/><circle cx="28" cy="27" r="1.8" fill="#222"/><path d="M17 34q6 4 12 0" stroke="#7a4a2a" stroke-width="2" fill="none"/></svg><p class="bzq" style="margin:0;flex:1"><b>Captain Tan:</b> ${t}</p></div>`;
+function huntPanel(){const st=H.stage;let b='';
+ if(st=='scan')b=capt('The old charts say a wreck lies within 5 km of us. Watch the sonar sweep and tap the echo you think is the wreck. Careful: rocks and fish echo too.');
+ if(st=='report')b=capt(H.tries?'Still no wreck here, navigator. The contact is on the screen. Report again from where we are now.':'Contact! Navigator, give me the <b>bearing</b> and <b>distance</b> of that echo from our ship.')+`<p>Drag on the radar to swing the orange bearing line onto the echo, then read the outer scale. Each ring is 1 km.</p><div class="bzrow"><button class="btn" data-act="b-1">−1°</button><button class="btn" data-act="b1">+1°</button></div><div class="bzrow"><label>Bearing ${inp('e.g. 045')}</label><label>Distance <input class="bzin" id="bzDist" inputmode="decimal" autocomplete="off" aria-label="Distance in km" placeholder="e.g. 2.5" style="width:100px"> km</label></div><div class="bzrow"><button class="btn primary" data-act="chkH">Full ahead!</button></div>`;
+ if(st=='sail')b=capt(H.ret?'Turning back to our starting point…':`Full ahead on ${f3(H.rep.b)}° for ${H.rep.d} km!`);
+ if(st=='won')b=capt(H.tries?'We found it in the end. Good navigating!':'Right on top of it! Send down the divers!')+`<div class="bzrow"><button class="btn primary" data-act="newH">${H.r>=H.n?'Start a new voyage':'Next wreck'}</button></div>`;
+ return `<h3>Sonar hunt</h3><p class="bzmeta">Wreck ${H.r} of ${H.n} · Found ${H.score}</p>${dots(H.r,H.n)}${b}${fbx(H)}`}
+function huntPick(p){if(H.stage!='scan')return;const near=(P,r=24)=>dist(vw(P),p)<=r;
+ if(near(H.W)){sfx.pop();H.stage='report';H.beam=0;H.fb='Contact locked. Now work out where it is.';H.fc='ok';return render()}
+ const d=H.dec.find(q=>near(q));H.taps++;
+ if(d){oops(d.k=='fish'?'Just fish!':'Just rocks!');d.seen=true;H.fb=d.k=='fish'?'Just a school of fish. Keep watching the sweep.':'Just rocks on the seabed. A wreck gives a longer, narrower echo.';H.fc='bad'}
+ else{H.fb='Nothing there. Tap right on an echo as the sweep passes.';H.fc='info'}render()}
+function huntReport(){const v=readNum(ans()),dv=($('bzDist').value||'').trim(),d=parseFloat(dv);
+ if(!v||v.n>=360){H.fb='Give the bearing as a number, like 045.';H.fc='bad';return render()}
+ if(v.s.length!==3||v.s.includes('.')){oops('Three figures!');H.fb=`Captain: "Three figures, navigator! Say ${String(Math.round(v.n)).padStart(3,'0')}°."`;H.fc='bad';return render()}
+ if(!(d>0&&d<=6)||!/^\d+(\.\d+)?$/.test(dv)){H.fb='Give the distance in km, like 2.5 (the radar reaches 5 km).';H.fc='bad';return render()}
+ const tb=brg({x:0,y:0},{x:H.W.x-H.S.x,y:-(H.W.y-H.S.y)}),td=kmd(H.S,H.W),b=v.n;
+ H.rep={b,d,tb,td};H.head=b;const a=H.S,to=wpt(a,b,d);H.trail.push({a,b:to});H.sail={a,b:to,t0:performance.now(),dur:calm?10:1200+d*450};H.stage='sail';H.fb='';H.fc='';render()}
+function huntArrive(){if(H.ret){H.ret=false;H.stage='report';render();return}const off=kmd(H.S,H.W),{b,d,tb,td}=H.rep;
+ if(off<=0.45){const g=H.tries==0?20:H.tries==1?12:6;addCoins(g);H.score++;H.stage='won';cheer('Treasure!');if(!calm)try{confetti(40)}catch(e){}
+  H.fb=`Treasure recovered! +${g} coins. The wreck was on ${f3(tb)}°, ${td.toFixed(1)} km away.`;H.fc='ok';if(H.r>=H.n)setDone();return render()}
+ H.tries++;H.stage='report';H.beam=b;oops('Nothing here!');let h=[];
+ if(adiff(b,360-tb)<=6&&adiff(b,tb)>6)h.push('Your bearing looks <b>anticlockwise</b>. Bearings turn clockwise from North.');
+ else if(adiff(b,tb+180)<=6)h.push('You sailed the <b>opposite</b> way: that was the back bearing.');
+ else if(adiff(b,tb)>4)h.push('The bearing was off. Line the orange bearing line up exactly on the echo and read the outer scale.');
+ if(Math.abs(d-td)>0.4)h.push(`The distance was off. Count the rings from the ship: each one is 1 km.`);
+ if(H.tries>=3)h.push(`Captain: "From here it's ${f3(brg(CV,vw(H.W)))}°, about ${kmd(H.S,H.W).toFixed(1)} km. Try that."`);
+ else if(kmd(H.S,H.W)<=4.6)h.push('The ship has moved, so measure again from where it is now.');
+ if(kmd(H.S,H.W)>4.6){h.push('Captain: "The contact is nearly off our radar. Back to where we started!"');const a=H.S,to={x:0,y:0};H.trail.push({a,b:to});H.head=brg(CV,vw(to));H.sail={a,b:to,t0:performance.now(),dur:calm?10:1500};H.ret=true;H.stage='sail'}
+ H.fb=h.join(' ');H.fc='bad';render()}
+
 /* ---------- core ---------- */
-const cur=()=>BZ.mode=='m1'?M1:BZ.mode=='m2'?M2:null;
-function rotC(){if(BZ.mode=='m1'&&M1.stage=='sweep')return M1.from=='A'?M1.A:M1.T;if(BZ.mode=='m2'&&(M2.stage=='L'||M2.stage=='B'))return M2.stage=='L'?M2.L:M2.B;return null}
-const MAPS={learn:learnMap,m1:m1Map,m2:m2Map,m3:m3Map,m4:m4Map},PANELS={learn:learnPanel,m1:m1Panel,m2:m2Panel,m3:m3Panel,m4:m4Panel};
-function drawMap(){dyn.innerHTML=MAPS[BZ.mode]();svg.classList.toggle('bzrot',!!rotC())}
+const cur=()=>BZ.mode=='m1'?M1:BZ.mode=='m2'?M2:BZ.mode=='hunt'&&H.stage=='report'?H:null;
+function rotC(){if(BZ.mode=='hunt'&&H.stage=='report')return CV;if(BZ.mode=='m1'&&M1.stage=='sweep')return M1.from=='A'?M1.A:M1.T;if(BZ.mode=='m2'&&(M2.stage=='L'||M2.stage=='B'))return M2.stage=='L'?M2.L:M2.B;return null}
+const MAPS={hunt:radarStatic,learn:learnMap,m1:m1Map,m2:m2Map,m3:m3Map,m4:m4Map},PANELS={hunt:huntPanel,learn:learnPanel,m1:m1Panel,m2:m2Panel,m3:m3Panel,m4:m4Panel};
+function drawMap(){dyn.innerHTML=MAPS[BZ.mode]();svg.classList.toggle('bzrot',!!rotC());if(BZ.mode=='hunt'){huntFrame(performance.now());if(!H.raf)H.raf=requestAnimationFrame(huntLoop)}}
 function render(){drawMap();panel.innerHTML=PANELS[BZ.mode]();$('bzTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==BZ.mode))}
-function setBeam(v){const o=cur();if(!o)return;o.beam=norm(v);drawMap();const r=$('bzRd');if(r)r.textContent=f3(o.beam)+'°'}
-function go(m){BZ.mode=m;if(m=='m1'&&!M1.A)m1New();if(m=='m2'&&!M2.L)m2New();if(m=='m3'&&!M3.A)m3New();if(m=='m4'&&!M4.T)m4New();render();if(m=='learn'&&L.step==3)animArc()}
+function setBeam(v){const o=cur();if(!o)return;o.beam=norm(v);if(BZ.mode=='hunt')return;drawMap();const r=$('bzRd');if(r)r.textContent=f3(o.beam)+'°'}
+function go(m){BZ.mode=m;if(m=='hunt'&&!H.W)huntNew();if(m=='m1'&&!M1.A)m1New();if(m=='m2'&&!M2.L)m2New();if(m=='m3'&&!M3.A)m3New();if(m=='m4'&&!M4.T)m4New();render();if(m=='learn'&&L.step==3)animArc()}
 const svgPt=ev=>{const p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(svg.getScreenCTM().inverse());return{x:p.x,y:p.y}};
 $('bzTabs').onclick=e=>{const b=e.target.closest('button');if(b){sfx.tap();go(b.dataset.m)}};
-svg.addEventListener('pointerdown',e=>{const h=e.target.closest('.bzhit');if(h&&BZ.mode=='m1'&&M1.stage=='pick'){m1Pick(h.dataset.p);return}
+svg.addEventListener('pointerdown',e=>{if(BZ.mode=='hunt'&&H.stage=='scan'){huntPick(svgPt(e));return}const h=e.target.closest('.bzhit');if(h&&BZ.mode=='m1'&&M1.stage=='pick'){m1Pick(h.dataset.p);return}
  const c=rotC();if(!c)return;BZ.drag=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}setBeam(brg(c,svgPt(e)));e.preventDefault()});
 svg.addEventListener('pointermove',e=>{if(!BZ.drag)return;const c=rotC();if(c)setBeam(brg(c,svgPt(e)))});
 const end=()=>{BZ.drag=false};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
@@ -5638,12 +5707,13 @@ panel.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-act]');
  const st=parseInt(b.dataset.act.slice(1));let n=0;setBeam(cur().beam+st);
  const rep=()=>{if(!cur()||!b.isConnected)return stopHold();setBeam(cur().beam+st);n++;holdT=setTimeout(rep,n<6?80:n<20?40:20)};holdT=setTimeout(rep,350)});
 ['pointerup','pointercancel','blur'].forEach(t=>addEventListener(t,stopHold));panel.addEventListener('pointerleave',stopHold);panel.addEventListener('contextmenu',e=>{if(e.target.closest('[data-act^=b]'))e.preventDefault()});
-panel.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='bzAns'){const b=panel.querySelector('[data-act^=chk]');if(b)b.click()}});
+panel.addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.target.id=='bzAns'||e.target.id=='bzDist')){const b=panel.querySelector('[data-act^=chk]');if(b)b.click()}});
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a=='next'){sfx.tap();L.step++;render();if(L.step==3)animArc()}
  else if(a=='prev'){sfx.tap();L.step--;render();if(L.step==3)animArc()}
  else if(a=='demo'){sfx.tap();newDemo();render()}
- else if(a=='go1'){sfx.pop();go('m1')}
+ else if(a=='go1'){sfx.pop();go('m1')}else if(a=='goH'){sfx.pop();go('hunt')}
+ else if(a=='chkH')huntReport();else if(a=='newH'){sfx.tap();huntNew();render()}
  else if(/^b-?\d+$/.test(a)){if(!e.detail)setBeam(cur().beam+parseInt(a.slice(1)))}
  else if(a=='lock')m1Lock();else if(a=='chk1')m1Check();else if(a=='new1'){sfx.tap();m1New();render()}
  else if(a=='setline')m2Set();else if(a=='dive')m2Dive();else if(a=='new2'){sfx.tap();m2New();render()}
@@ -5652,7 +5722,7 @@ panel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)
 if(!L.A)newDemo();purse();go(BZ.mode);try{qubi('gQ','wave','Ahoy! Let’s find some wrecks.',true)}catch(e){}}
 
 addGame('s3-bearings',{level:'Sec 3',sec:'s3',strand:'geo',glyph:'⚓',title:'Sunken Ships',topic:'Bearings',ownStart:true,modes:[['solo','Solo']],
- how:'Salvage sunken ships with bearings. Start with the briefing on how to obtain a bearing, then measure with sonar, fix a wreck with two bearings, find back bearings and calculate bearings with trigonometry.',
+ how:'Salvage sunken ships with bearings. Start with the briefing on how to obtain a bearing, hunt wrecks on the sonar and guide the captain to them, then measure with sonar, fix a wreck with two bearings, find back bearings and calculate bearings with trigonometry.',
  custom(stage){bzMount(stage)}});
 /* ================= P5. Pizza Party Orders — adding and subtracting fractions and mixed numbers ================= */
 const frq=(n,d)=>{const g=gcd(Math.abs(n),d)||1;return [n/g,d/g]};

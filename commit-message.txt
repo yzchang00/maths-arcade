@@ -1,5 +1,5 @@
 SUMMARY (paste into the first box in GitHub Desktop)
-Add Sunken Ships: a Secondary 3–4 bearings game
+Sunken Ships: add the Sonar hunt game and hold-to-turn buttons
 
 DESCRIPTION (paste into the Description box)
-New game on the Secondary 3 and 4 page. A step-by-step briefing shows how to obtain a bearing (stand at "from", North line, turn clockwise, three figures). Four missions follow: Sonar lock (measure a bearing on a dial), Cross bearings (find a wreck from two bearings), Return voyage (back bearings) and Navigator's maths (bearings with tan). Feedback picks up common mistakes such as measuring anticlockwise, using the wrong point and leaving out the leading zero. Coins from each finished set go to the leaderboard. The Secondary page now names the strand of its games, so geometry games are not listed under Number and Algebra.
+New Sonar hunt tab: a radar sweeps round the ship and faint echoes light up as it passes. Pupils tap the echo they think is the wreck (rocks and fish echo too), then give Captain Tan its bearing and distance. The ship sails exactly where they said: if the report is wrong it misses, says why (anticlockwise, opposite way, wrong distance) and they report again from the new position. Five wrecks per voyage. The turn buttons can now be pressed and held.
