@@ -1,39 +1,5 @@
 SUMMARY (paste into the first box in GitHub Desktop)
-Add Sticker Carnival: tokens, Duck Pond, Claw Catcher, sticker book, Sticker Champions
+Add Sunken Ships: a Secondary 3–4 bearings game
 
 DESCRIPTION (paste into the Description box)
-Pupils who sign in with Google now earn tokens by finishing games and spend them at the Sticker Carnival to win stickers. The Champions board ranks pupils by how many different stickers they own. Guests can look around but earn nothing.
-
-Tokens
-- Finishing a game with at least 1 star pays tokens: Easy 1 (3 stars: 2), Medium 2 (3), Hard 3 (5). Games with their own start screen pay 2 (3).
-- Each game and level pays twice a day, at most 15 tokens a day, at least a minute apart. Tokens never expire.
-- The results screen shows the tokens flying in, with a button to the carnival.
-
-The carnival (#carnival)
-- Big clickable map: Duck Pond, Claw Catcher, Sticker Book tent, Champions stage, a turning Ferris wheel, and Ring Toss and Lucky Dip marked "soon".
-- A go costs 5 tokens, 3 goes a day, and always gives a sticker: common 70%, rare 22%, super rare 7%, limited 1% (Holiday Fair stickers until 7 Dec; super rare after). Repeats turn into Glitter; 10 Glitter swaps for any missing common or rare.
-- Qubi's guided tour on the first visit, with spotlights. Qubi follows the pupil into a booth, gives one free practice go per booth, then points back to the map.
-- Never a dead end: when goes or tokens run out, Qubi explains why and offers buttons to play games, open the sticker book or go back to the map.
-- Carnival waltz music and sounds (quacking ducks, claw motor, prize jingles), using the site's Sound slider.
-- Hidden maths mysteries: a Primary story (Golden Ticket) and a Secondary story (Ringmaster's Key), each with three clues on the map and an exclusive sticker.
-- Mastery stickers for 3 stars on Hard in every game of a topic (fractions, angles, percentage, Sec 1 primes), claimed from the sticker book.
-- Sticker Champions board with Everyone, My class and Holiday Fair tabs. The hub's Champions button opens it; the old per-game leaderboards are linked from it.
-- Start screen: new third card, Sticker Carnival.
-
-Admin
-- Tracker dashboard: new "Sticker Carnival tokens" card (admin only) to give or take up to 50 tokens from one pupil or a whole class, with a reason. Every change is logged, and the pupil sees a message from Qubi in the carnival.
-- Staff-only mystery preview with the answers at index.html#carnival/preview.
-
-Firestore rules (no server code, so the rules are the referee)
-- New collections: wallets, spins, stickers, board, tokenlog.
-- The rules work out every token payout from the finished-game record, enforce the daily limits, check each go costs 5 tokens (or uses that booth's one free go), and re-check every sticker against the server's time stamp, so a pupil can't choose their prize.
-- The board count can only go up by 1 together with a sticker the pupil didn't have. Only the admin can give or take tokens. Anonymous (guest) IDs can't have a wallet.
-- Tested with the Firestore emulator: 66 checks pass.
-
-Files
-- New: source/24-carnival.js.
-- Changed: backend.js, firestore.rules, source/2b-music.js, source/2e-board.js, source/5-hub.js, source/build.sh, source/dashboard.src.html, and the rebuilt index.html and dashboard.html.
-- This ZIP also carries the Sec 1 ratio update's files unchanged, so it is safe to copy over either way.
-
-After committing, redeploy:
-firebase deploy --only hosting,firestore:rules --project maths-arcade-7f692
+New game on the Secondary 3 and 4 page. A step-by-step briefing shows how to obtain a bearing (stand at "from", North line, turn clockwise, three figures). Four missions follow: Sonar lock (measure a bearing on a dial), Cross bearings (find a wreck from two bearings), Return voyage (back bearings) and Navigator's maths (bearings with tan). Feedback picks up common mistakes such as measuring anticlockwise, using the wrong point and leaving out the leading zero. Coins from each finished set go to the leaderboard. The Secondary page now names the strand of its games, so geometry games are not listed under Number and Algebra.
