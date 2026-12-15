@@ -31,6 +31,7 @@ function bzCss(){if($('bzCss'))return;const s=document.createElement('style');s.
 .bzp p{margin:0;line-height:1.5}.bzmeta{color:var(--muted);font-size:14px}
 .bzq{font-size:1.15rem;background:var(--soft);border-radius:12px;padding:10px 14px;border-left:5px solid #ff7a5c}
 .bzrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bz [data-act^=b]{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .bzread{font:700 3.2rem var(--display);line-height:1;color:#0b968b}
 .bzbig{font:700 2rem var(--display);color:#e0553a}
 .bzin{font:700 1.3rem var(--body);width:130px;min-height:48px;padding:0 12px;border-radius:12px;border:2px solid var(--ink);background:var(--surface);color:var(--ink)}
@@ -171,7 +172,7 @@ function m2Map(){let s='';const st=M2.stage;
  if(st=='done')s+=wreck(M2.X,'')+chest(M2.X);
  return s+house(M2.L)+buoy(M2.B)}
 function m2Panel(){const st=M2.stage,P=st=='L'?'lighthouse L':'buoy B',tg=st=='L'?M2.a:M2.b;let b='';
- if(st=='L'||st=='B')b=`<p>Set the sonar beam at the <b>${P}</b> to <b>${f3(tg)}°</b>. Drag on the chart or use the buttons, then draw the line.</p><div class="bzread" id="bzRd">${f3(M2.beam)}°</div><div class="bzrow"><button class="btn" data-act="b-10">−10°</button><button class="btn" data-act="b-1">−1°</button><button class="btn" data-act="b1">+1°</button><button class="btn" data-act="b10">+10°</button></div><div class="bzrow"><button class="btn primary" data-act="setline">Draw this line</button></div>`;
+ if(st=='L'||st=='B')b=`<p>Set the sonar beam at the <b>${P}</b> to <b>${f3(tg)}°</b>. Drag on the chart, or tap or hold the buttons, then draw the line.</p><div class="bzread" id="bzRd">${f3(M2.beam)}°</div><div class="bzrow"><button class="btn" data-act="b-10">−10°</button><button class="btn" data-act="b-1">−1°</button><button class="btn" data-act="b1">+1°</button><button class="btn" data-act="b10">+10°</button></div><div class="bzrow"><button class="btn primary" data-act="setline">Draw this line</button></div>`;
  if(st=='dive')b=`<p>Both lines are drawn. The wreck is on <b>both</b> bearings, so it must be where they cross, at <b>X</b>.</p><div class="bzrow"><button class="btn primary" data-act="dive">Dive at X</button></div>`;
  if(st=='done')b=`<div class="bzrow"><button class="btn primary" data-act="new2">${M2.r>=M2.n?'Start a new set':'Next wreck'}</button></div>`;
  return `<h3>Mission 2 · Cross bearings</h3><p class="bzmeta">Wreck ${M2.r} of ${M2.n} · Two bearings pin down one wreck</p>${dots(M2.r,M2.n)}<p class="bzq">Radio log: "The wreck lies on a bearing of <b>${f3(M2.a)}°</b> from lighthouse L and <b>${f3(M2.b)}°</b> from buoy B."</p>${b}${fbx(M2)}`}
@@ -241,13 +242,19 @@ svg.addEventListener('pointerdown',e=>{const h=e.target.closest('.bzhit');if(h&&
 svg.addEventListener('pointermove',e=>{if(!BZ.drag)return;const c=rotC();if(c)setBeam(brg(c,svgPt(e)))});
 const end=()=>{BZ.drag=false};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
 svg.addEventListener('keydown',e=>{if(!rotC())return;const s=e.shiftKey?10:1;if(e.key=='ArrowRight'||e.key=='ArrowUp'){setBeam(cur().beam+s);e.preventDefault()}if(e.key=='ArrowLeft'||e.key=='ArrowDown'){setBeam(cur().beam-s);e.preventDefault()}});
+/* press and hold a turn button: one step at once, then repeats, speeding up the longer it is held */
+let holdT=0;const stopHold=()=>{clearTimeout(holdT);holdT=0};
+panel.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-act]');if(!b||!/^b-?\d+$/.test(b.dataset.act)||!cur())return;e.preventDefault();stopHold();
+ const st=parseInt(b.dataset.act.slice(1));let n=0;setBeam(cur().beam+st);
+ const rep=()=>{if(!cur()||!b.isConnected)return stopHold();setBeam(cur().beam+st);n++;holdT=setTimeout(rep,n<6?80:n<20?40:20)};holdT=setTimeout(rep,350)});
+['pointerup','pointercancel','blur'].forEach(t=>addEventListener(t,stopHold));panel.addEventListener('pointerleave',stopHold);panel.addEventListener('contextmenu',e=>{if(e.target.closest('[data-act^=b]'))e.preventDefault()});
 panel.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='bzAns'){const b=panel.querySelector('[data-act^=chk]');if(b)b.click()}});
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a=='next'){sfx.tap();L.step++;render();if(L.step==3)animArc()}
  else if(a=='prev'){sfx.tap();L.step--;render();if(L.step==3)animArc()}
  else if(a=='demo'){sfx.tap();newDemo();render()}
  else if(a=='go1'){sfx.pop();go('m1')}
- else if(/^b-?\d+$/.test(a))setBeam(cur().beam+parseInt(a.slice(1)));
+ else if(/^b-?\d+$/.test(a)){if(!e.detail)setBeam(cur().beam+parseInt(a.slice(1)))}
  else if(a=='lock')m1Lock();else if(a=='chk1')m1Check();else if(a=='new1'){sfx.tap();m1New();render()}
  else if(a=='setline')m2Set();else if(a=='dive')m2Dive();else if(a=='new2'){sfx.tap();m2New();render()}
  else if(a=='chk3')m3Check();else if(a=='hint3'){M3.fb=M3.t<180?`${f3(M3.t)}° is less than 180°, so add 180°.`:`${f3(M3.t)}° is 180° or more, so subtract 180°.`;M3.fc='info';render()}else if(a=='new3'){sfx.tap();m3New();render()}
