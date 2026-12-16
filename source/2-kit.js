@@ -15,23 +15,25 @@ function addGame(id,g){GAMES[id]=g;ORDER.push(id)}
 /* sound: generated live, no files */
 let AC=null,muted=false;try{muted=localStorage.getItem('arcMute')==='1'}catch(e){}
 const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC};
-/* volume chosen by the player: 1 = normal, 0 = silent, up to 1.5 */
+/* volume chosen by the player: 1 = normal, 0 = silent, up to 1.5. */
 const VOL={m:1,s:1};try{['m','s'].forEach(k=>{const v=parseFloat(localStorage.getItem('arcVol_'+k));if(v>=0&&v<=1.5)VOL[k]=v})}catch(e){}
-let SFXBUS=null;const sfxBus=c=>{if(!SFXBUS||SFXBUS.context!==c){SFXBUS=c.createGain();SFXBUS.connect(c.destination)}SFXBUS.gain.value=VOL.s;return SFXBUS};
-function tone(f,t0,dur,{type='triangle',vol=.16,to=null}={}){const c=ac();if(!c||muted||VOL.s<=0)return;
+/* every sound effect goes through one bus with a gentle low-pass filter, so no beep is ever shrill */
+let SFXBUS=null;const sfxBus=c=>{if(!SFXBUS||SFXBUS.context!==c){SFXBUS=c.createGain();const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;lp.Q.value=.5;SFXBUS.connect(lp).connect(c.destination)}SFXBUS.gain.value=VOL.s;return SFXBUS};
+function tone(f,t0,dur,{type='triangle',vol=.09,to=null}={}){const c=ac();if(!c||muted||VOL.s<=0)return;
   const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;o.type=type;o.frequency.setValueAtTime(f,t);
   if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(g).connect(sfxBus(c));o.start(t);o.stop(t+dur+.05)}
 const sfx={
-  tap(){tone(700,0,.05,{type:'square',vol:.04})},
-  pop(){tone(480,0,.1,{type:'sine',vol:.14,to:960})},
-  soft(){tone(260,0,.18,{type:'sine',vol:.12,to:180})},
-  ok(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.08,.28,{vol:.17}))},
-  no(){tone(200,0,.45,{type:'sawtooth',vol:.15,to:100})},
-  /* the secret-round fanfare: a rising sparkle, then a held chord */
-  secret(){[392,494,587,784,988,1175,1568].forEach((f,i)=>tone(f,i*.07,.2,{type:'square',vol:.07}));[784,988,1175,1568].forEach(f=>tone(f,.56,1.1,{type:'triangle',vol:.09}));[2093,2637,3136].forEach((f,i)=>tone(f,.62+i*.12,.25,{type:'sine',vol:.05}))},
-  win(){[523,523,523,784,659,784,1047].forEach((f,i)=>tone(f,[0,.14,.28,.42,.7,.84,.98][i],i===6?1.2:.22,{type:'square',vol:.1}))}
+  /* calm sounds: soft sine and triangle waves only, short and quiet, no buzzers */
+  tap(){tone(620,0,.05,{type:'triangle',vol:.03})},
+  pop(){tone(440,0,.1,{type:'sine',vol:.08,to:660})},
+  soft(){tone(260,0,.18,{type:'sine',vol:.07,to:200})},
+  ok(){[523,659,784].forEach((f,i)=>tone(f,i*.09,.3,{type:'sine',vol:.08}))},
+  no(){tone(330,0,.2,{type:'sine',vol:.07});tone(262,.15,.3,{type:'sine',vol:.06})},
+  /* the secret-round chime: a gentle rising arpeggio, then a soft held chord */
+  secret(){[392,494,587,784,988].forEach((f,i)=>tone(f,i*.1,.3,{type:'triangle',vol:.045}));[523,659,784].forEach(f=>tone(f,.55,1.2,{type:'sine',vol:.04}))},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.16,i===3?1.1:.35,{type:'triangle',vol:.07}));[523,659,784].forEach(f=>tone(f,.48,1.1,{type:'sine',vol:.03}))}
 };
 function setMute(m){muted=m;try{localStorage.setItem('arcMute',m?'1':'0')}catch(e){}const b=$('mute');b.innerHTML=(m?'🔇':'🔊')+'<span class="tl"> Sound effects: '+(m?'off':'on')+'</span>';b.setAttribute('aria-label','Sound effects '+(m?'off':'on'));b.setAttribute('aria-pressed',String(!m));b.classList.toggle('off',m);b.title=m?'Turn on the beeps, dings and cheers':'Turn off the beeps, dings and cheers (music is separate)'}
 $('mute').onclick=()=>{setMute(!muted);if(!muted){ac();sfx.tap()}};setMute(muted);
@@ -101,7 +103,8 @@ const api={
     if(c.mode==='pass'){const p=c.players[c.r%c.players.length];p.score+=pts}else c.score+=pts;
     c.streak=ok&&c.try===1?c.streak+1:0;roundEv(ok&&c.try===1);
     if(c.mode==='bot'){const b=BOT[c.level],roll=Math.random(),bp=roll<b.acc?10:roll<b.acc+.15?5:0;c.botScore+=bp;
-      extra=`<p class="botline">🤖 ${b.name} ${bp===10?'got it right first time (+10)':bp===5?'got it on the second try (+5)':'got it wrong (+0)'}.</p>`}
+      c.botLast=bp;extra=`<p class="botline">🤖 ${b.name} ${bp===10?'got it right first time (+10)':bp===5?'got it on the second try (+5)':'got it wrong (+0)'}.</p>`}
+    if(c.G.onDone&&!c.inBonus)try{c.G.onDone(ok,pts,c)}catch(e){console.warn(e)} /* a game can keep its own per-player progress (Prime Bouncer's club towers) */
     if(c.mode==='online')onlineReport();
     if(ok){sfx.ok();confetti(c.streak>=3?90:45);qubi('gQ','cheer',c.streak>=3?`Streak ×${c.streak}! Unstoppable!`:pick(CHEER))}else{sfx.no();qubi('gQ','oops',pick(OOPS))}
     renderScore();
@@ -121,11 +124,13 @@ function effR(r,N,lv){if(lv==='mixed'||N<2)return r;let span=Math.ceil(N/2);if(s
    (The pop-up streak toast at the bottom only shows for a few seconds after each round, which is easy to miss in long rounds.) */
 function streakPill(){const c=ctx,e=$('gStreak');if(!c||!e)return;const on=c.mode!=='pass'&&!c.inBonus&&c.streak>=2;e.hidden=!on;if(on)e.textContent=`🔥 ${c.streak} in a row`}
 function renderScore(){const c=ctx;if(!c||!$('gVs'))return;streakPill();
+  if(c.G.board&&c.G.board(c))return; /* the game drew its own scoreboard (Prime Bouncer: club towers) */
   if(c.mode==='solo'){$('gVs').innerHTML='';$('gScore').hidden=false;$('gScore').textContent=`Score ${c.score}`;return}
   $('gScore').hidden=true;let rows;
   if(c.mode==='bot')rows=[{n:'You',s:c.score,me:1},{n:'🤖 '+BOT[c.level].name,s:c.botScore}];
   else if(c.mode==='pass')rows=c.players.map((p,i)=>({n:p.name,s:p.score,me:i===c.r%c.players.length&&c.r<totalRounds(c)}));
   else if(c.G.custom){$('gVs').innerHTML='';return} /* online party games draw their own scoreboard */
+  else if(window.coopOn&&coopOn()){coopVs();return} /* co-op games: the team's shared monster (26-coop.js) */
   else rows=onlineRows();
   $('gVs').innerHTML=`<div class="vs">${rows.map(x=>`<span class="vsp ${x.me?'me':''}"><b>${esc(x.n)}</b> ${x.s}${x.sub?`<small>${x.sub}</small>`:''}</span>`).join('')}</div>`}
 const LVNAME={easy:'Easy',mixed:'Medium',hard:'Hard'},SECLVNAME={easy:'Core',mixed:'Stretch',hard:'Challenge'},secG=()=>{const g=GAMES[location.hash.slice(1)];return !!(g&&g.sec)},lvn=l=>(secG()?SECLVNAME:LVNAME)[l],homeHref=()=>secG()?'#secondary':'#',MODENAME={solo:'Solo',bot:'vs Robot',pass:'Pass & play',online:'Online room',class:'Whole class'};
@@ -151,9 +156,9 @@ function playGame(id,opts={}){cleanup();if(opts.setup||opts.go)arcLog('start',id
   if((opts.setup||opts.how)&&MODE!=='online')return showHow(id);
   if(MODE==='online'&&ONLINE.resuming&&ONLINE.cur){ONLINE.resuming=false;const d=olResGet(ONLINE.cur);if(d){ctx.r=Math.min(d.r,G.rounds-1);ctx.score=d.score;setTimeout(()=>olToast('Welcome back! Carrying on from round '+(ctx.r+1)+'.'),300)}}
   renderScore();startRound()}
-function showHow(id){const G=GAMES[id],H=(typeof HOWTO!=='undefined'&&HOWTO[id])||{},tips=H.steps||G.how.split(/(?<=[.!?])\s+/).filter(Boolean);
-  $('gStage').innerHTML=`<div class="howcard"><span class="howic" aria-hidden="true">📖</span><span class="tag">Before you start</span><h3>How to play ${esc(G.title)}</h3><ol class="howlist">${tips.map(t=>`<li>${t}</li>`).join('')}</ol>${H.eg?`<p class="howeg"><b>Example:</b> ${H.eg}</p>`:''}
-    <p class="howset">${MODE==='pass'&&ctx.players?ctx.players.map(p=>esc(p.name)).join(' vs ')+' (take turns on this device)':MODENAME[MODE]||''} · ${LVNAME[ctx.level]} · ${MODE==='pass'&&ctx.per?ctx.per+' rounds each':G.rounds+' rounds'}${id==='p4-flip'?'':' · Wrong the first time? You get one more try for half the points.'}</p><button class="btn primary" id="howGo">I'm ready, let's play! ▶</button></div>`;
+function showHow(id){const G=GAMES[id],H=(typeof HOWTO!=='undefined'&&HOWTO[id])||{},tips=(typeof H.steps==='function'?H.steps(ctx.level):H.steps)||G.how.split(/(?<=[.!?])\s+/).filter(Boolean);
+  $('gStage').innerHTML=`<div class="howcard"><span class="howic" aria-hidden="true">📖</span><span class="tag">Before you start</span><h3>How to play ${esc(G.title)}</h3><ol class="howlist">${tips.map(t=>`<li>${t}</li>`).join('')}</ol>${H.eg?`<p class="howeg"><b>Example:</b> ${typeof H.eg==='function'?H.eg(ctx.level):H.eg}</p>`:''}
+    <p class="howset">${MODE==='pass'&&ctx.players?ctx.players.map(p=>esc(p.name)).join(' vs ')+' (take turns on this device)':MODENAME[MODE]||''} · ${LVNAME[ctx.level]} · ${MODE==='pass'&&ctx.per?ctx.per+' rounds each':G.rounds+' rounds'}${G.howNote!==undefined?G.howNote:id==='p4-flip'?'':' · Wrong the first time? You get one more try for half the points.'}</p><button class="btn primary" id="howGo">I'm ready, let's play! ▶</button></div>`;
   qubi('gQ','wave','Read the rules first!',true);$('gRound').hidden=true;$('howGo').onclick=()=>{sfx.ok();$('gStage').innerHTML='<div id="gq"></div><div id="gb" style="display:grid;gap:14px;min-width:0"></div><div id="gf"></div>';$('gRound').hidden=false;renderScore();startRound()};fitView()}
 /* Game start: Solo or Multiplayer → (Robot / Pass & play / Online room) → Easy / Medium / Hard */
 function startWizard(id){const G=GAMES[id],modes=G.custom?G.modes.map(m=>m[0]):['solo','bot','pass','online'],multi=modes.filter(m=>m!=='solo');
@@ -194,7 +199,7 @@ function finish(){document.body.classList.remove('playing');const c=ctx;if(c.inB
       <h3>You scored ${c.score} out of ${max}</h3>${c.inBonus?`<p style="margin:0;font-weight:800">🎁 ${c.bonusOk?'You found the secret bonus round and solved it. Legend!':'You found the secret bonus round! Read the working and try to unlock it again.'}</p>`:''}${c.log&&c.log[0]?`<div class="glog"><b>Round by round</b><ul>${c.log[0].map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}<p style="margin:0;color:var(--muted)">${st===3?'Outstanding! You have mastered this topic.':st===2?'Great work! One more game to get all three stars?':'Good effort. Read the working in each round, then try again.'}</p>
       <div class="row"><button class="btn primary" id="again">Play again</button><button class="btn" id="again2">Change settings</button><a class="btn" href="${homeHref()}" style="text-decoration:none;display:inline-flex;align-items:center">Choose another game</a></div></div>`;
     $('again').onclick=()=>playGame(c.id,{go:true});$('again2').onclick=()=>playGame(c.id);return}
-  if(c.mode==='online'){c.finished=true;try{localStorage.removeItem(OLRES)}catch(e){}onlineReport(true);onlineEnd();setTimeout(()=>arcReport(c.id,c.score,{mode:'online'}),60);return}
+  if(c.mode==='online'){c.finished=true;try{localStorage.removeItem(OLRES)}catch(e){}onlineReport(true);onlineEnd();if(!olMeScr())setTimeout(()=>arcReport(c.id,c.score,{mode:'online'}),60);return}
   let title,rows;
   if(c.mode==='bot'){const b=BOT[c.level].name;title=c.score>c.botScore?'You beat '+b+'!':c.score<c.botScore?b+' wins this time':'It’s a draw!';rows=[['You',c.score],['🤖 '+b,c.botScore]]}
   else{rows=c.players.map(p=>[p.name,p.score]).sort((a,b)=>b[1]-a[1]);const top=rows.filter(r=>r[1]===rows[0][1]);title=top.length>1?'It’s a tie between '+top.map(t=>esc(t[0])).join(' and ')+'!':esc(rows[0][0])+' wins!'}
@@ -222,22 +227,28 @@ try{ONLINE.nick=localStorage.getItem('arcNick')||''}catch(e){}
 const hostPeer=()=>{const ps=ONLINE.peers.filter(p=>p.presence&&p.presence.nick);if(!ps.length)return null;
   if(ps.every(p=>p.joined==null))return ps.find(p=>p.presence.host)||null; /* Claude room capability has no join time */
   return ps.reduce((a,b)=>(b.joined<a.joined||(b.joined===a.joined&&b.id<a.id))?b:a)};
-/* games that can be played in an online room: every normal game, plus party games that have an online version */
+/* games that can be played in an online room: every normal game, plus party games that have an online version.
+   RULE FOR NEW GAMES: every new game must work in all four modes (Solo, vs Robot, Pass & play, Online room). Build rounds with addGame + api.done,
+   or, for a custom game, give it an `online` entry. Never use ownStart unless the game truly cannot be played in a room. */
 const olCan=id=>!!(GAMES[id]&&!GAMES[id].ownStart&&(!GAMES[id].custom||GAMES[id].online));
 /* host's level: whatever the host picked for themselves (also the starting suggestion for everyone) */
 const olValid=p=>!!(p&&olCan(p.game)&&p.level==='mixed'&&Number.isFinite(+p.seed));
 const olThisGame=p=>p.presence&&ONLINE.lastStart&&p.presence.startAt===ONLINE.lastStart;
+/* CLASS SCREEN: in a game with a `screen` entry, a laptop or projector can join the room as the class screen. It shows the shared board
+   (Prime Bouncer: everyone's club tower) while the questions stay on the pupils' own devices. It is a normal room entry with a fixed nickname,
+   left out of every player list, leaderboard and finish check, so no database or rules change is needed. It may be the host. */
+const OLSCREEN='📺 Class screen',olIsScr=p=>!!(p&&p.presence&&p.presence.nick===OLSCREEN),olMeScr=()=>ONLINE.nick===OLSCREEN;
 function onlineRows(){const here=new Set(ONLINE.peers.map(p=>p.id));
-  const hp=hostPeer();const rows=ONLINE.peers.filter(p=>p.presence&&p.presence.nick).map(p=>{const done=p.presence.status==='done'&&(!ONLINE.lastStart||olThisGame(p)||p.sameTab);
+  const hp=hostPeer();const rows=ONLINE.peers.filter(p=>p.presence&&p.presence.nick&&!olIsScr(p)).map(p=>{const done=p.presence.status==='done'&&(!ONLINE.lastStart||olThisGame(p)||p.sameTab);
     const lvTag='';
     return {n:(hp&&p.id===hp.id?'★ ':'')+safeNick(p.presence.nick)+lvTag+(p.sameTab?' (you)':''),s:+p.presence.score||0,me:p.sameTab,done,left:false,
       sub:done?' done':p.presence.status==='playing'?(ONLINE.timeUp&&!p.sameTab?' · out of time':` · round ${p.presence.round||1}`):' · in lobby'}});
-  Object.entries(ONLINE.seen).forEach(([id,pr])=>{if(!here.has(id)&&pr.nick)rows.push({n:safeNick(pr.nick),s:+pr.score||0,me:false,done:false,left:true,sub:' · left the room'})});
+  Object.entries(ONLINE.seen).forEach(([id,pr])=>{if(!here.has(id)&&pr.nick&&pr.nick!==OLSCREEN)rows.push({n:safeNick(pr.nick),s:+pr.score||0,me:false,done:false,left:true,sub:' · left the room'})});
   return rows.sort((a,b)=>b.s-a.s)}
 function onlineReport(done){const c=ctx;if(!ONLINE.room||!c)return;ONLINE.room.presence({score:c.score,round:Math.min(c.r+1,c.G.rounds),status:done?'done':'playing'}).catch(()=>{})}
 function onPeersChange(ch){ONLINE.peers=ch.peers.filter(p=>p.sameTab||!p.presence||p.presence.status!=='away');if(ONLINE.code&&!(onPeersChange.t>Date.now()-10000)){onPeersChange.t=Date.now();olSave({gid:ONLINE.gid})}
-  if(ctx&&ctx.mode==='online'&&ONLINE.lastStart){ch.peers.forEach(p=>{if(!p.sameTab&&olThisGame(p))ONLINE.seen[p.id]={nick:p.presence.nick,score:p.presence.score,team:p.presence.team}});
-    if(!ONLINE.deadline&&!(GAMES[ONLINE.gid]||{}).custom&&ch.peers.some(p=>olThisGame(p)&&p.presence.status==='done'))olStartClock()}
+  if(ctx&&ctx.mode==='online'&&ONLINE.lastStart){ch.peers.forEach(p=>{if(!p.sameTab&&olThisGame(p)&&!olIsScr(p))ONLINE.seen[p.id]={nick:p.presence.nick,score:p.presence.score,team:p.presence.team}});
+    if(!ONLINE.deadline&&!(GAMES[ONLINE.gid]||{}).custom&&ch.peers.some(p=>olThisGame(p)&&!olIsScr(p)&&p.presence.status==='done'))olStartClock()}
   if(ONLINE.hook)try{ONLINE.hook()}catch(e){console.warn(e)}
   if(ctx&&ctx.mode==='online')renderScore();
   if($('olLobby'))drawLobby();if(ctx&&ctx.finished&&$('olEnd'))onlineEnd();
@@ -257,7 +268,7 @@ function olStartClock(){ONLINE.deadline=Date.now()+OL_GRACE*1000;clearInterval(O
   const step=()=>{const left=Math.max(0,Math.ceil((ONLINE.deadline-Date.now())/1000));
     if(!ctx||ctx.mode!=='online'){clearInterval(ONLINE.tick);return}
     if(!ctx.finished){let b=$('olClock');if(!b&&$('gVs')){$('gVs').insertAdjacentHTML('afterend','<div id="olClock" class="olclock" role="status"></div>');b=$('olClock')}
-      if(b)b.innerHTML=`⏱ Someone has finished! You have <b>${left}s</b> left. Answer as many as you can!`}
+      if(b)b.innerHTML=olMeScr()?`⏱ Someone has finished! Everyone else has <b>${left}s</b> left.`:`⏱ Someone has finished! You have <b>${left}s</b> left. Answer as many as you can!`}
     else if($('olWait'))$('olWait').textContent=left?`Others have ${left}s left to finish.`:'';
     if(!left){clearInterval(ONLINE.tick);ONLINE.timeUp=true;if($('olClock'))$('olClock').remove();
       if(!ctx.finished){ctx.timers.forEach(clearTimeout);sfx.no&&sfx.no();finish()}else onlineEnd()}};
@@ -265,7 +276,9 @@ function olStartClock(){ONLINE.deadline=Date.now()+OL_GRACE*1000;clearInterval(O
 function olResetGame(startAt){ONLINE.lastStart=startAt;ONLINE.seen={};ONLINE.peers.forEach(p=>{if(!p.sameTab&&p.presence&&p.presence.nick)ONLINE.seen[p.id]={nick:p.presence.nick,score:0}});ONLINE.deadline=null;ONLINE.timeUp=false;clearInterval(ONLINE.tick);if($('olClock'))$('olClock').remove()}
 /* each player gets the same kinds of questions at the same level, but different numbers, so copying a neighbour's screen doesn't help */
 const olSeed=seed=>(seed^ONLINE.salt)>>>0;
-async function onlineLeave(){clearInterval(ONLINE.tick);olForget();try{sessionStorage.removeItem('arcTabRoom')}catch(e){}const r=ONLINE.room;if(ONLINE.unsub)ONLINE.unsub();Object.assign(ONLINE,{code:null,room:null,host:false,peers:[],unsub:null,seen:{},deadline:null,timeUp:false,gid:null,lastStart:null});try{if(r)await r.leave()}catch(e){}}
+/* A game that shuffles its round order (a 'plan') should build it inside olShared, so everyone in an online room gets the same kinds of questions in the same order (numbers still differ). Outside a room it just runs fn. */
+function olShared(fn){if(!ctx||ctx.mode!=='online'||!ONLINE.cur)return fn();const real=Math.random;Math.random=mulberry(ONLINE.cur.seed>>>0);try{return fn()}finally{Math.random=real}}
+async function onlineLeave(){clearInterval(ONLINE.tick);if(olMeScr())try{ONLINE.nick=localStorage.getItem('arcNick')||''}catch(e){ONLINE.nick=''}olForget();try{sessionStorage.removeItem('arcTabRoom')}catch(e){}const r=ONLINE.room;if(ONLINE.unsub)ONLINE.unsub();Object.assign(ONLINE,{code:null,room:null,host:false,peers:[],unsub:null,seen:{},deadline:null,timeUp:false,gid:null,lastStart:null});try{if(r)await r.leave()}catch(e){}}
 /* This device remembers the room it is in (so an accidental refresh, Back or closed tab can rejoin as the same player).
    Leaving on purpose (Leave room / All games) forgets it. */
 const OLKEY='arcRoom',OLRES='arcResume';
@@ -300,7 +313,11 @@ function onlinePanel(id){
     if(ONLINE.autoCode){const c=ONLINE.autoCode;ONLINE.autoCode=null;$('olCode').value=c.toUpperCase();$('olNew').hidden=true;$('olNew').nextElementSibling.hidden=true;
       $('olNote').innerHTML=`You've been invited to room <b class="code">${esc(c.toUpperCase())}</b>! Type your nickname and tap <b>Join</b>.`;$('olJoin').classList.add('primary');$('olJoin').textContent='Join the room ▶';
       if(!$('olNick').value)$('olNick').focus()}
-    const nick=()=>{const n=$('olNick').value.trim().replace(/\s+/g,' ').slice(0,16);if(n.length<2){$('olErr').textContent='Type a nickname with at least 2 letters.';return null}if(isBadNick(n)){$('olErr').textContent='Please choose a kinder nickname.';return null}ONLINE.nick=n;try{localStorage.setItem('arcNick',n)}catch(e){}return n};
+    const nick=()=>{const n=$('olNick').value.trim().replace(/\s+/g,' ').slice(0,16);if(n.length<2){$('olErr').textContent='Type a nickname with at least 2 letters.';return null}if(isBadNick(n)){$('olErr').textContent='Please choose a kinder nickname.';return null}if(/^📺/.test(n)){$('olErr').textContent='Please choose another nickname.';return null}ONLINE.nick=n;try{localStorage.setItem('arcNick',n)}catch(e){}return n};
+    if(ctx.G.screen){$('olBox').insertAdjacentHTML('beforeend',`<div class="olscr"><b>📺 Playing in class?</b> ${ctx.G.screen} <button class="btn" id="olScr">📺 Use this device as the class screen</button></div>`);
+      $('olScr').onclick=async()=>{ONLINE.nick=OLSCREEN;$('olScr').disabled=true;const code=$('olCode').value.trim().toLowerCase();let r;
+        if(/^[a-z0-9]{4}$/.test(code))r=await joinCode(code,false);else{let c2=Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');try{if(R.isFree)for(let i=0;i<5&&!(await R.isFree('arc-'+c2));i++)c2=Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('')}catch(e){}r=await joinCode(c2,true)}
+        if($('olScr'))$('olScr').disabled=false;if(r!=='ok'){try{ONLINE.nick=localStorage.getItem('arcNick')||''}catch(e){}$('olErr').textContent='Could not open the class screen. Try again.';return}drawLobby()}}
     $('olNew').onclick=async()=>{if(!nick())return;$('olNew').disabled=true;const mk=()=>Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');
       let code=mk();try{if(R.isFree)for(let i=0;i<5&&!(await R.isFree('arc-'+code));i++)code=mk()}catch(e){}$('olNew').disabled=false;
       const r=await joinCode(code,true);if(r!=='ok'){$('olErr').textContent=r==='unavailable'?'Online rooms are not available for you here.':'Could not open a room. Try again.';return}drawLobby()};
@@ -321,7 +338,8 @@ function drawLobby(){const box=$('olBox');if(!box)return;ONLINE.gid=ctx.id;const
   box.innerHTML=`<span class="tag">Online room</span><h3>Room code: <span class="code">${ONLINE.code.toUpperCase()}</span></h3>
     ${ONLINE.lateWait&&!ONLINE.host?'<p class="olclock" style="margin:0">⏳ A game is already running in this room. You will join the next one when the host starts it.</p>':''}
     <p style="margin:0;color:var(--muted)">${ONLINE.host?`You are the host. Invite classmates with the QR code or link below, or tell them the code. When everyone is in, press Start.`:hg?`Host is setting up <b>${esc(hg.title)}</b>. The game starts when the host presses Start.`:'Waiting for the host…'}</p>
-    <p class="olfair">${ctx.id==='party-bingo'?'🎱 Everyone gets a <b>different bingo card</b>, so peeking at a friend\'s card won\'t help!':ctx.id==='party-wall'?'🧱 Everyone gets the <b>same bricks</b>. The fastest, most accurate builder wins!':'🔢 Everyone gets <b>different numbers</b>, so peeking at a friend\'s screen won\'t help!'}</p>
+    ${ctx.G.coop?`<p class="olcoop">${ctx.G.coop.lobby}</p>`:''}<p class="olfair">${ctx.id==='party-bingo'?'🎱 Everyone gets a <b>different bingo card</b>, so peeking at a friend\'s card won\'t help!':ctx.id==='party-wall'?'🧱 Everyone gets the <b>same bricks</b>. The fastest, most accurate builder wins!':'🔢 Everyone gets <b>different numbers</b>, so peeking at a friend\'s screen won\'t help!'}</p>
+    ${olMeScr()?`<p class="olscr">📺 <b>This device is the class screen.</b> It shows everyone's progress and doesn't play. Pupils join on their own devices with the code or QR code.${ONLINE.host?' Press Start when everyone is in.':''}</p>`:ONLINE.peers.some(olIsScr)?'<p class="olscr">📺 The class screen is connected. Watch it to see how everyone is doing!</p>':''}
     ${olSettingsBox(h)}
     <div id="olLobby">${olTeamBox()||`<ol class="board">${list.map(x=>`<li><b>${esc(x.n)}</b><span>${x.sub}</span></li>`).join('')||'<li>Connecting…</li>'}</ol>`}</div>
     ${olShareBox()}
@@ -329,9 +347,9 @@ function drawLobby(){const box=$('olBox');if(!box)return;ONLINE.gid=ctx.id;const
   if($('olStart'))$('olStart').onclick=olHostStart;wireSettings();wireTeams();
   wireShare();
   $('olLeave').onclick=async()=>{await onlineLeave();onlinePanel(ctx.id)}}
-function onlineEnd(){const list=onlineRows(),all=ONLINE.timeUp||list.every(x=>x.done||x.left);
+function onlineEnd(){if(window.coopOn&&coopOn())return coopEnd();const list=onlineRows(),all=ONLINE.timeUp||list.every(x=>x.done||x.left);
   if(!$('olEnd')){$('gStage').innerHTML=`<div class="end" id="olEnd"></div>`;sfx.win();confetti(120,true)}
-  $('olEnd').innerHTML=`<span class="tag">${all?'Final leaderboard':'Waiting for others to finish…'}</span><h3>${all&&list[0]?esc(list[0].n.replace(/^★ /,'').replace(' (you)',''))+' wins!':ONLINE.timeUp?'Time\'s up!':'You finished!'}</h3>${all?'':'<p id="olWait" class="olwait"></p>'}
+  $('olEnd').innerHTML=`<span class="tag">${all?'Final leaderboard':'Waiting for others to finish…'}</span><h3>${all&&list[0]?(list[1]&&!list[1].left&&list[1].s===list[0].s?'It’s a draw!':esc(list[0].n.replace(/^★ /,'').replace(' (you)',''))+' wins!'):ONLINE.timeUp?'Time\'s up!':'You finished!'}</h3>${all?'':'<p id="olWait" class="olwait"></p>'}
     <ol class="board">${list.map(x=>`<li class="${x.me?'me':''}${x.left?' olleft':''}"><b>${esc(x.n)}</b><span>${x.s}${x.done?'':x.sub}</span></li>`).join('')}</ol>
     <div class="row">${ONLINE.host?'<button class="btn primary" id="olAgain">Rematch for everyone</button>':'<span style="color:var(--muted)">The host can start a rematch.</span>'}<a class="btn" href="${homeHref()}" style="text-decoration:none;display:inline-flex;align-items:center">Choose another game</a></div>`;
   if($('olAgain'))$('olAgain').onclick=()=>{ctx.finished=false;olHostStart()};

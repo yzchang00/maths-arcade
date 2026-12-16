@@ -299,10 +299,112 @@ function pbSieve(api){const sp=[2,3,5,7];let step=0,crossed=new Set([1]);
         askOne(api,{id:'svC',label:`<b>Step 6:</b> everything still standing is prime. Count them: how many primes are there from 1 to 100?`,w:4,right:left.length,hint:'Count the yellow numbers, row by row.',
           ok:`There are ${left.length} primes below 100. The sieve found them all without checking each one!`,bad:`There are ${left.length} primes below 100.`,work:[`Cross out 1, then multiples of 2, 3, 5 and 7`,`11 × 11 = 121 > 100, so stop`,`${left.length} primes: ${left.join(', ')}`]})}})};
   ask()}
+/* ---- CLUB STREET (25 Nov): every player builds their own club, one floor for each round cleared, so everyone can see who is ahead.
+   - Class screen (online room): a laptop or projector joins as the class screen and shows everyone's club as a tall building. The questions
+     stay on the pupils' phones (everyone has different numbers anyway).
+   - Laptop or wide screen: the clubs sit in a panel at the side of the game. Phone: a slim strip of clubs above the game.
+   - Works in every mode: Solo (your own club, side panel only), vs Robot (you and Robo), Pass & play (each player), Online room (everyone).
+   Floors for other players in a room come from their room entry: round (rounds finished) once they have scored, so nothing new is stored. */
+document.head.insertAdjacentHTML('beforeend',`<style>
+.stagewrap.pbwrap{display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:14px;align-items:start}
+.pbside{position:sticky;top:12px;background:var(--surface);border:2px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--c,#0b968b);padding:10px 10px 12px;display:grid;gap:8px;min-width:0}
+.pbside h4{margin:0;font:700 1rem var(--display)}.pbside p{margin:0;font:700 12px/1.35 var(--body);color:var(--muted)}
+.pbstreet{display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:4px 2px 0;border-bottom:4px solid #3b3247;flex-wrap:wrap}
+.pbtw{display:grid;justify-items:center;gap:3px;min-width:0;flex:1 1 0;max-width:120px}
+.pbtwb{display:flex;flex-direction:column-reverse;align-items:stretch;width:100%;max-width:var(--tw,64px)}
+.pbfl{height:var(--fh,18px);background:#5f50ec;border:2px solid #16233a;border-bottom-width:0;display:flex;justify-content:space-evenly;align-items:center;position:relative}
+.pbfl:first-child{border-bottom-width:2px}
+.pbfl i{width:24%;height:60%;background:radial-gradient(circle at 50% 108%,var(--g,#ff8a3d) 0 42%,#16233a 43% 49%,transparent 50%),#ffd257;border:1.5px solid #16233a;border-radius:3px 3px 1px 1px;display:block}.pbfl i.d{background:#0e0b1f;border-color:#d4af37;height:78%;align-self:flex-end;border-radius:40% 40% 0 0;width:22%}
+.pbfl.gh{background:transparent;border:2px dashed color-mix(in srgb,var(--ink) 22%,transparent);border-bottom-width:0}.pbfl.gh i{visibility:hidden}
+.pbfl.gh:first-child{border-bottom:2px dashed color-mix(in srgb,var(--ink) 22%,transparent)}
+.pbfl.new{animation:pbdrop .7s cubic-bezier(.3,1.3,.5,1) both}@keyframes pbdrop{from{transform:translateY(-14px);opacity:0}}
+.pbroof{height:calc(var(--fh,18px)*.9);background:#16233a;clip-path:polygon(8% 100%,50% 0,92% 100%);margin:0 -4px;display:grid;place-items:end center;color:#ffd257;font-size:calc(var(--fh,18px)*.55)}
+.pbtw.me .pbtwb{filter:drop-shadow(0 0 0 #0b968b)}.pbtw.me .pbnm{background:#0b968b;color:#fff;border-color:#0b968b}
+.pbtw.turn .pbnm{box-shadow:0 0 0 3px #ffd257}
+.pbtw.left{opacity:.5}
+.pbnm{font:800 12px/1.2 var(--body);border:2px solid var(--line);border-radius:99px;padding:1px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--bg)}
+.pbct{font:800 11px var(--body);color:var(--muted);white-space:nowrap}.pbct b{color:var(--ink);font-size:13px}
+.pbrows{display:grid;gap:5px;max-height:min(60vh,520px);overflow:auto}
+.pbrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;font:800 12px var(--body)}
+.pbrow .pbbar{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--n,8),1fr);gap:2px}.pbrow .pbbar i{height:9px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent)}.pbrow .pbbar i.on{background:#5f50ec}
+.pbrow.me span:first-child{color:#0b968b}.pbrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbstrip{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;overflow-x:auto;padding:2px;scrollbar-width:none}
+.pbchip{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;background:var(--surface);border:2px solid var(--line);border-radius:99px;padding:2px 9px 2px 6px;font:700 .85rem var(--display);white-space:nowrap}.pbchip b{max-width:7.5em;overflow:hidden;text-overflow:ellipsis}
+.pbchip.me{border-color:#0b968b;box-shadow:0 0 0 2px #0b968b inset}.pbchip.turn{border-color:#ffd257;box-shadow:0 0 0 2px #ffd257 inset}
+.pbmini{display:flex;flex-direction:column-reverse;gap:1px;width:12px}.pbmini i{height:2px;background:color-mix(in srgb,var(--ink) 15%,transparent);border-radius:1px}.pbmini i.on{background:#5f50ec}
+.pbchip small{font:800 11px var(--body);color:var(--muted)}
+.pbscrbox{display:grid;gap:12px;text-align:center}
+.pbscrbox h3{margin:0;font:700 clamp(1.3rem,3vw,2rem) var(--display)}.pbscrbox .code{font-family:var(--display);letter-spacing:.12em}
+.pbscrbox .pbstreet{gap:clamp(6px,1.4vw,18px);padding:16px 8px 0;background:linear-gradient(#2b2560,#463d8a);border-radius:16px 16px 0 0;border-bottom:8px solid #3b3247}
+.pbscrbox .pbnm{font-size:clamp(12px,1.5vw,16px);background:#fff;color:#16233a}.pbscrbox .pbct{color:#e9e6ff}.pbscrbox .pbct b{color:#fff}
+.pbscrbox .pbtw.lead .pbnm{border-color:#ffd257;box-shadow:0 0 0 2px #ffd257}
+.pbscrnote{margin:0;font:700 15px/1.45 var(--body);color:var(--muted)}
+.olscr{margin:0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,#5f50ec 12%,var(--surface));border:2px solid #5f50ec;font:600 .95rem/1.45 var(--body);display:grid;gap:6px;justify-items:start}
+@media (max-width:1099px){.stagewrap.pbwrap{display:block}}
+@media (prefers-reduced-motion:reduce){.pbfl.new{animation:none}}
+</style>`);
+const PBFLOORS=8;
+/* who is building what: [{n,f (floors),s (score),me,turn,left,done}] for the mode being played */
+function pbClubs(c){const fl=n=>Math.max(0,Math.min(PBFLOORS,n|0));
+  if(c.mode==='bot')return [{n:'You',f:fl(c.pbMe),s:c.score,me:1},{n:'🤖 '+BOT[c.level].name,f:fl(c.pbBot),s:c.botScore}];
+  if(c.mode==='pass'){const k=c.r%c.players.length;return c.players.map((p,i)=>({n:p.name,f:fl(p.fl),s:p.score,me:0,turn:i===k&&c.r<totalRounds(c)}))}
+  if(c.mode==='online'){const out=ONLINE.peers.filter(p=>p.presence&&p.presence.nick&&!olIsScr(p)&&(p.sameTab||olThisGame(p))).map(p=>{const pr=p.presence,s=+pr.score||0;
+      return {id:p.id,n:safeNick(pr.nick),s:p.sameTab?c.score:s,f:fl(p.sameTab?c.pbMe:(s>0?+pr.round||0:0)),me:!!p.sameTab,done:pr.status==='done'}});
+    const ids=new Set(ONLINE.peers.map(x=>x.id));Object.entries(ONLINE.seen||{}).forEach(([id,pr])=>{if(!ids.has(id)&&pr&&pr.nick&&pr.nick!==OLSCREEN){const s=+pr.score||0;out.push({id,n:safeNick(pr.nick),s,f:fl(s>0?ONLINE.lastF&&ONLINE.lastF[id]||0:0),left:true})}});
+    out.forEach(x=>{if(!x.left){ONLINE.lastF=ONLINE.lastF||{};ONLINE.lastF[x.id]=x.f}});
+    if(!out.some(x=>x.me)&&!olMeScr())out.unshift({n:'You',f:fl(c.pbMe),s:c.score,me:1});return out}
+  return [{n:'You',f:fl(c.pbMe),s:c.score,me:1}]}
+const pbLead=rows=>{const top=Math.max(0,...rows.map(r=>r.f));return top>0&&rows.some(r=>r.f<top)?top:-1};
+/* one club building: built floors (lit windows) on ghost floors still to build */
+function pbTowerHtml(r,lead,seen,key){const was=seen[key]||0;seen[key]=r.f;
+  const h=[...String(key)].reduce((a,ch)=>a+ch.charCodeAt(0),0),gc=k=>`--g:${PBCOL[(h+k)%PBCOL.length]}`; /* a guest waves from each lit window */
+  const fls=Array.from({length:PBFLOORS},(_,i)=>i<r.f?`<div class="pbfl${i>=was?' new':''}" style="${i>=was?`animation-delay:${(i-was)*.12}s`:''}">${i===0?`<i style="${gc(i*2)}"></i><i class="d"></i>`:`<i style="${gc(i*2)}"></i><i style="${gc(i*2+1)}"></i>`}</div>`:'<div class="pbfl gh"><i></i><i></i></div>').join('');
+  return `<div class="pbtw${r.me?' me':''}${r.turn?' turn':''}${r.left?' left':''}${r.f===lead?' lead':''}"><div class="pbtwb">${fls}<div class="pbroof">${r.f===lead?'👑':r.done?'✓':''}</div></div>
+    <span class="pbnm" title="${esc(r.n)}">${esc(r.n)}${r.me&&r.n!=='You'?' (you)':''}</span><span class="pbct"><b>${r.f}</b> floor${r.f===1?'':'s'} · ${r.s} pts${r.left?' · left':''}</span></div>`}
+const PBSEEN={};
+/* the board in the game's top area (2-kit.js renderScore calls this first). Returns true when it drew the scoreboard itself. */
+function pbBoard(c){if(c.mode==='online'&&olMeScr()){$('gVs').innerHTML='';$('gScore').hidden=true;if(c.pbScr)pbScreenDraw();return true}
+  const rows=pbClubs(c),wide=matchMedia('(min-width:1100px)').matches,wrap=document.querySelector('.stagewrap');
+  if(c.pbSeenFor!==c){c.pbSeenFor=c;Object.keys(PBSEEN).forEach(k=>delete PBSEEN[k])}
+  let side=$('pbSide');
+  if(wide&&wrap){if(!side){wrap.classList.add('pbwrap');wrap.insertAdjacentHTML('beforeend','<aside class="pbside" id="pbSide" aria-live="polite"></aside>');side=$('pbSide')}
+    const lead=rows.length>1?pbLead(rows):-1,sorted=c.mode==='online'?rows.slice().sort((a,b)=>b.f-a.f||b.s-a.s):rows;
+    side.innerHTML=`<h4>🏙️ Club Street</h4><p>${c.mode==='solo'?'Every round you clear builds your club one floor higher.':'Every round cleared adds a floor. Whose club is tallest?'}</p>`+
+      (rows.length<=4?`<div class="pbstreet" style="--fh:${rows.length<=2?20:16}px;--tw:${rows.length<=2?70:52}px">${sorted.map(r=>pbTowerHtml(r,lead,PBSEEN,r.id||r.n)).join('')}</div>`
+        :`<div class="pbrows">${sorted.map(r=>`<div class="pbrow${r.me?' me':''}"><span>${r.f===lead?'👑 ':''}${esc(r.n)}${r.me&&r.n!=='You'?' (you)':''}</span><span>${r.f} 🏢 · ${r.s}</span><div class="pbbar" style="--n:${PBFLOORS}">${Array.from({length:PBFLOORS},(_,i)=>`<i class="${i<r.f?'on':''}"></i>`).join('')}</div></div>`).join('')}</div>`)+
+      (c.mode==='online'&&ONLINE.peers.some(olIsScr)?'<p>📺 Everyone\'s clubs are on the class screen too.</p>':'');
+    if(c.mode==='solo')return false;$('gScore').hidden=true;$('gVs').innerHTML='';return true}
+  if(side){side.remove();wrap&&wrap.classList.remove('pbwrap')}
+  if(c.mode==='solo')return false;
+  /* phone: a slim strip. In a big room show the top 3 and you. */
+  let list=c.mode==='online'?rows.slice().sort((a,b)=>b.f-a.f||b.s-a.s):rows;const lead=pbLead(rows);
+  if(list.length>4){const me=list.findIndex(r=>r.me);list=list.slice(0,3).concat(me>=3?[list[me]]:[list[3]])}
+  $('gScore').hidden=true;
+  $('gVs').innerHTML=`<div class="pbstrip" aria-live="polite">${list.map(r=>`<span class="pbchip${r.me?' me':''}${r.turn?' turn':''}"><span class="pbmini" aria-hidden="true">${Array.from({length:PBFLOORS},(_,i)=>`<i class="${i<r.f?'on':''}"></i>`).join('')}</span><b>${r.f===lead?'👑 ':''}${esc(r.n)}</b> 🏢${r.f} <small>${r.s}</small></span>`).join('')}${rows.length>list.length?`<small style="font-weight:800;color:var(--muted)">+${rows.length-list.length} more${ONLINE.peers.some(olIsScr)?' on the class screen':''}</small>`:''}</div>`;
+  return true}
+/* after each round: the player (and Robo) who cleared it gets a new floor */
+function pbOnDone(ok,pts,c){if(ok){if(c.mode==='pass'){const p=c.players[c.r%c.players.length];p.fl=(p.fl||0)+1}else c.pbMe=(c.pbMe||0)+1}
+  if(c.mode==='bot'&&c.botLast>0)c.pbBot=(c.pbBot||0)+1}
+addEventListener('resize',()=>{if(ctx&&ctx.id==='s1-bouncer'&&!ctx.dead){clearTimeout(pbBoard.t);pbBoard.t=setTimeout(()=>{if(ctx&&ctx.id==='s1-bouncer')renderScore()},200)}});
+/* the class screen itself: Club Street for the whole room, no questions */
+function pbScreen(api){const c=ctx;c.pbScr=true;$('gRound').textContent='📺 Class screen';
+  api.q('');api.body.innerHTML=`<div class="pbscrbox"><h3>🏙️ Club Street · room <span class="code">${esc((ONLINE.code||'').toUpperCase())}</span></h3>
+    <p class="pbscrnote">The questions are on your own devices. Every round you clear builds your club one floor higher. Whose club will be the tallest?</p><div id="pbScrB"></div></div>`;
+  ONLINE.hook=pbScreenDraw;pbScreenDraw()}
+function pbScreenDraw(){const c=ctx;if(!c||!c.pbScr||!$('pbScrB')){if(ONLINE.hook===pbScreenDraw&&!(c&&c.pbScr))ONLINE.hook=null;return}
+  const rows=pbClubs(c),n=rows.length,lead=pbLead(rows),fh=n<=6?30:n<=12?22:n<=20?16:12,tw=n<=6?110:n<=12?80:n<=20?62:48;
+  const done=rows.filter(r=>r.done||r.left).length,before=rows.reduce((a,r)=>a+r.f,0);
+  $('pbScrB').innerHTML=n?`<div class="pbstreet" style="--fh:${fh}px;--tw:${tw}px">${rows.map(r=>pbTowerHtml(r,lead,PBSEEN,r.id||r.n)).join('')}</div>
+    <p class="pbscrnote">${done?`${done} of ${n} finished`:`${n} player${n>1?'s':''} building`}${lead>0?` · tallest club: ${lead} floor${lead>1?'s':''}`:''}</p>`:'<p class="pbscrnote">Waiting for players to start…</p>';
+  if((pbScreenDraw.f||0)<before&&pbScreenDraw.f!=null)sfx.pop();pbScreenDraw.f=before;
+  /* everyone has finished: show the final leaderboard */
+  if(n&&rows.every(r=>r.done||r.left)&&!c.finished)setTimeout(()=>{if(ctx===c&&!c.finished)finish()},1500)}
 addGame('s1-bouncer',{level:'Sec 1',sec:'s1',strand:'num',glyph:'🚪',title:'Prime Bouncer',topic:'Prime and composite numbers',
  how:'Guard the door of the Primes Only club. Let prime numbers in and turn the rest away, then prove each call with a division test. Medium adds a patience bar: guests get crosser and storm off if you take too long. Challenge brings groups of 3, tricky guests and Sieve Night.',rounds:8,
- round(api,r){api.r0=r===0;if(TIER()===2&&r===7)return pbSieve(api);pbQueue(api,PBTYPES[r],TIER())},
+ round(api,r){if(ctx.mode==='online'&&olMeScr())return pbScreen(api);api.r0=r===0;if(TIER()===2&&r===7)return pbSieve(api);pbQueue(api,PBTYPES[r],TIER())},
  bonus(api){api.r0=false;pbRound(api,{type:'mix',T:TIER(),size:4,patience:20,bonus:1})},
- ownHint:()=>pbQueue.hint&&pbQueue.hint()});
+ ownHint:()=>pbQueue.hint&&pbQueue.hint(),
+ board:pbBoard,onDone:pbOnDone,
+ screen:'A laptop or projector can show everyone\'s club as it grows, while pupils answer on their own phones.'});
 /* show it first in the Secondary 1 list */
 ORDER.splice(ORDER.indexOf('s1-bouncer'),1);ORDER.splice(Math.max(0,ORDER.indexOf('s1-integers')),0,'s1-bouncer');

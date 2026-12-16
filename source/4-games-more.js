@@ -50,7 +50,7 @@ addGame('p4-cashier',{level:'P4',strand:'num',glyph:'$',title:'Canteen Cashier',
     <div id="ccS2" style="display:grid;gap:10px"></div><div id="ccS3" style="display:grid;gap:10px"></div>`;
   if(ctx.keep.cc)Promise.resolve().then(()=>{scanned.push(...tray);api.body.querySelectorAll('.titem').forEach(b=>{b.disabled=true;b.classList.add('gone')});$('ccLines').innerHTML=scanned.map(n=>`<div><span>${n}</span><span>${$c(MENU.find(m=>m[0]===n)[1])}</span></div>`).join('');$('ccCnt').textContent=`${scanned.length} / ${tray.length} scanned`;tabulate();
     items.forEach((it,i)=>{$('bq'+i).value=it.q;$('ba'+i).value=$c(it.p*it.q).replace('$','')});$('bt').value=$c(total).replace('$','');$('bChk').click()});
-  const beep=()=>{tone(1650,0,.09,{type:'square',vol:.08});tone(2200,.09,.07,{type:'square',vol:.06})};
+  const beep=()=>{tone(1047,0,.08,{type:'sine',vol:.05});tone(1319,.08,.08,{type:'sine',vol:.04})};
   api.body.querySelectorAll('.titem').forEach(b=>b.onclick=()=>{if(b.disabled||api.answered)return;b.disabled=true;const nm=tray[+b.dataset.i];
     const fin=()=>{if(!$('ccScan')||!b.isConnected)return;beep();$('ccScan').classList.remove('flash');void $('ccScan').offsetWidth;$('ccScan').classList.add('flash');scanned.push(nm);b.classList.add('gone');
       $('ccLines').innerHTML=scanned.map(n=>`<div><span>${n}</span><span>${$c(MENU.find(m=>m[0]===n)[1])}</span></div>`).join('');$('ccLines').scrollTop=9999;$('ccCnt').textContent=`${scanned.length} / ${tray.length} scanned`;
@@ -73,7 +73,7 @@ addGame('p4-cashier',{level:'P4',strand:'num',glyph:'$',title:'Canteen Cashier',
       <span class="tag">Change tray (tap to take back)</span><div class="tray2" id="cT"></div><div class="row"><span class="pill" id="cSum">Change: $0.00</span><button class="btn primary" id="cGive">Give change</button></div>`;
     const tr=[];const drawT=()=>{$('cT').innerHTML=tr.map((v,k)=>{const c=CASH.find(x=>x[0]===v);return `<button class="cash ${c[2]}" data-k="${k}">${c[1]}</button>`}).join('');
       $('cSum').textContent=`Change: ${$c(tr.reduce((a,b)=>a+b,0))}`;$('cT').querySelectorAll('button').forEach(b=>b.onclick=()=>{tr.splice(+b.dataset.k,1);sfx.tap();drawT()})};
-    $('cM').querySelectorAll('button').forEach(b=>b.onclick=()=>{tr.push(+b.dataset.v);tone(1200,0,.05,{type:'triangle',vol:.08});drawT()});drawT();
+    $('cM').querySelectorAll('button').forEach(b=>b.onclick=()=>{tr.push(+b.dataset.v);tone(880,0,.05,{type:'triangle',vol:.05});drawT()});drawT();
     $('ccS3').scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'});
     $('cGive').onclick=()=>{const given=tr.reduce((a,b)=>a+b,0),cok=given===change;let rest=change;const way=[];CASH.forEach(([v,l])=>{while(rest>=v){way.push(l);rest-=v}});
       const k=$('ccCust').querySelector('.kid');k.classList.remove('in');k.classList.add(cok?'yay':'huh');$('ccCust').querySelector('.say').textContent=cok?'Thank you!':'Hmm, is this right?';
@@ -131,12 +131,12 @@ function skySVG(){return `<rect x="0" y="-30" width="360" height="220" fill="#bf
   ${[[60,20,1],[250,5,1.2],[150,-12,.8],[320,60,.7],[30,90,.75]].map(([x,y,s])=>`<g transform="translate(${x},${y}) scale(${s})" fill="#fff" fill-opacity=".9"><ellipse cx="0" cy="0" rx="26" ry="11"/><ellipse cx="-14" cy="-6" rx="13" ry="10"/><ellipse cx="10" cy="-9" rx="15" ry="12"/></g>`).join('')}`}
 const GUN=`<g transform="translate(180,190)"><g id="aBar"><rect x="0" y="-7" width="58" height="14" rx="6" fill="#3d4b63" stroke="#16233a" stroke-width="2"/><rect x="52" y="-9" width="10" height="18" rx="3" fill="#16233a"/></g><circle r="17" style="fill:var(--tomato)" stroke="#16233a" stroke-width="2.5"/><rect x="-26" y="12" width="52" height="11" rx="4" fill="#16233a"/></g>`;
 function fireAt(svg,ang,hit,balT,done){if(!svg||!svg.isConnected)return;const b=document.createElementNS('http://www.w3.org/2000/svg','circle');b.setAttribute('r','4.5');b.setAttribute('fill','#16233a');svg.appendChild(b);
-  tone(900,0,.18,{type:'sawtooth',vol:.12,to:120});tone(140,0,.25,{type:'square',vol:.1,to:60});
+  tone(600,0,.16,{type:'triangle',vol:.06,to:200});tone(140,0,.22,{type:'sine',vol:.07,to:70});
   const t0=performance.now(),dur=calm?1:520,end=hit?158:210;
   const step=now=>{if(!b.isConnected)return;const k=Math.min(1,(now-t0)/dur),[x,y]=arm(ang,62+(end-62)*k);b.setAttribute('cx',x);b.setAttribute('cy',y);
     if(k<1)requestAnimationFrame(step);else{b.remove();$('aBal').style.opacity=1;
       if(hit){const [x2,y2]=arm(balT,158);$('aBal').innerHTML=`<g transform="translate(${x2},${y2})">${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<line x1="${(9*Math.cos(r)).toFixed(1)}" y1="${(9*Math.sin(r)).toFixed(1)}" x2="${(22*Math.cos(r)).toFixed(1)}" y2="${(22*Math.sin(r)).toFixed(1)}" stroke="var(--tomato)" stroke-width="3" stroke-linecap="round"/>`}).join('')}<text y="-28" text-anchor="middle" style="font:700 18px var(--display);fill:var(--tomato)">POP!</text></g>`;
-        tone(1400,0,.08,{type:'square',vol:.15,to:300});confetti(40)}
+        tone(880,0,.12,{type:'triangle',vol:.07,to:440});confetti(40)}
       done()}};
   requestAnimationFrame(step)}
 function roughPro(step){let s=`<path d="M30,190 A150,150 0 0 1 330,190 Z" class="pro" style="fill-opacity:.45"/>`;

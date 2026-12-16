@@ -259,7 +259,7 @@ function rpRound(api,R){
     <div class="rptinw"><div class="rplid"></div><div class="rptin"><div class="fill"><i id="rpL1"></i><i id="rpL2"></i></div><div class="mix" id="rpMix"></div></div><em id="rpTinL">Mixing tin</em></div>
     <div class="rpqb">${QB()}<em>Qubi</em></div><div class="rpfx" id="rpFx"></div></div>
     <div class="rpticket"><small>Order from ${P.n}</small><p>${R.order}</p></div>`);
-  if(ctx)ctx.rpCur=R;
+  if(ctx)ctx.rpCur=R;if(window.coopDeco)coopDeco();
   const S={i:0,miss:0,reveals:0,cleanSteps:0,busy:false};
   const say=t=>{const b=$('rpBub');if(!b)return;b.innerHTML=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')};
   const H=94,max=()=>(R.amt[0]+R.amt[1])*1.05;
@@ -306,7 +306,7 @@ function rpRound(api,R){
     if(btn){btn.classList.add('wrong');btn.disabled=true}
     const trap=(s.traps||[]).find(t=>t[0](v));cust('sad');api.later(()=>cust(''),1600);
     if(s.mixOf&&s.kind==='num'&&s.mixOf(v))wrongMix(...s.mixOf(v));else say(pick(['Hmm, are you sure?','That doesn\'t look right to me.','Can you check that again?']));
-    if(S.miss>=2){fb.className='rpfb bad';fb.textContent=trap?trap[1]:'Not quite.';showHint(k);S.reveals++;freeze(k);if(btn)cans(k);
+    if(S.miss>=2){if(window.coopSlime)coopSlime();fb.className='rpfb bad';fb.textContent=trap?trap[1]:'Not quite.';showHint(k);S.reveals++;freeze(k);if(btn)cans(k);
       const r=$('rpRv'+k);r.hidden=false;r.innerHTML=`<b>Here's how</b><div>${s.reveal}</div><div class="row"><button class="btn primary" id="rpGo${k}">${k<R.steps.length-1?'Got it, open step '+(k+2):'Got it, finish the order'}</button></div>`;
       $('rpGo'+k).onclick=()=>{$('rpGo'+k).disabled=true;sfx.tap();if(s.mixOf){const [x,y]=s.mixOf(s.ans);setTin(x,y,max())}next(k)}}
     else{fb.className='rpfb bad';fb.textContent=(trap?trap[1]+' ':'Not quite. ')+'Try once more, or tap Hint.'}};
@@ -317,8 +317,11 @@ function rpRound(api,R){
 
 const RPFIRST='share',RPREST=['part','shade','whole','units','cups','rate'];
 addGame('s1-ratio',{level:'Sec 1',sec:'s1',strand:'num',glyph:'🎨',music:'paint',title:'Qubi’s Paint Shop',topic:'Ratio',
+ /* Online room = co-op: the whole room against the Grey Gloop (26-coop.js) */
+ coop:{name:'the Grey Gloop',title:'The Grey Gloop',hp:45,scene:'.rpshop',winLine:'Splat! The Gloop is covered in colour and the shop is bright again. Qubi says thank you, team!',
+  lobby:'🤝 <b>Co-op mission:</b> the Grey Gloop is draining the colour out of Qubi’s shop. Every order anyone mixes right splats it with paint, so work as a team to empty its paint bar. If Qubi has to show you a step, the Gloop slimes you. A teammate’s next good order washes you clean and adds a +5 teamwork splat.'},
  how:'Customers bring a swatch and a recipe, and the recipe is a ratio. Work out each order step by step to mix the exact shade. A wrong amount gets poured, so you can see the colour come out wrong. Core, Stretch and Challenge have the same question types with harder numbers.',rounds:8,
- round(api,r){const T=TIER();if(r===0||!ctx.rpPlan){ctx.rpPlan=[RPFIRST,...shuffle([...RPREST]),pick(['share','part','cups','rate'])]}
+ round(api,r){const T=TIER();if(r===0||!ctx.rpPlan){ctx.rpPlan=olShared(()=>[RPFIRST,...shuffle([...RPREST]),pick(['share','part','cups','rate'])])}
   const t=ctx.rpPlan[r];try{(QHINTS['s1-ratio']=QHINTS['s1-ratio']||[])[r]=RPH[t]}catch(e){}
   rpRound(api,RPGEN[t](T))},
  bonus(api){const T=TIER(),[a,b]=pick([[[3,4],[2,3],[1,4]],[[3,5],[5,4],[2,7]],[[5,7],[4,9],[7,6]]][T]),m=pick([[3,4,5],[4,5,6],[5,6,7]][T]),Tot=(a+b)*m,DUR=60;

@@ -225,29 +225,31 @@ const BANK=[
 /* ---------- sound (made live with Web Audio, no files) ---------- */
 let AC=null,muted=false;try{muted=localStorage.getItem('wtbmMute')==='1'}catch(e){}
 const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC};
-function tone(f,t0,dur,{type='triangle',vol=.18,to=null}={}){const c=ac();if(!c||muted)return;
+function tone(f,t0,dur,{type='triangle',vol=.09,to=null}={}){const c=ac();if(!c||muted)return;
   const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;o.type=type;o.frequency.setValueAtTime(f,t);
   if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
-  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.05);}
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(sfxOut(c));o.start(t);o.stop(t+dur+.05);}
+/* calm audio: everything goes through a gentle low-pass filter, and only soft sine and triangle sounds are used */
+let OUT=null;const sfxOut=c=>{if(!OUT){OUT=c.createBiquadFilter();OUT.type='lowpass';OUT.frequency.value=4200;OUT.Q.value=.5;OUT.connect(c.destination)}return OUT};
 const N={C4:262,E4:330,G4:392,A4:440,B4:494,C5:523,D5:587,E5:659,F5:698,G5:784,A5:880,C6:1047,E6:1319,G6:1568};
 const sfx={
-  start(){[N.C4,N.E4,N.G4,N.C5].forEach((f,i)=>tone(f,i*.11,.25,{type:'square',vol:.12}));[N.C5,N.E5,N.G5].forEach(f=>tone(f,.48,.9,{type:'sawtooth',vol:.07}));tone(N.C6,.48,.9,{vol:.12})},
-  lock(){tone(110,0,.35,{type:'sawtooth',vol:.15});tone(104,.32,.5,{type:'sawtooth',vol:.15})},
-  roll(d){const n=Math.floor(d/70);for(let i=0;i<n;i++)tone(180+i*14,i*.07,.06,{type:'square',vol:.04+.06*i/n})},
-  correct(){[N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,i*.09,.3,{vol:.2}));[N.E6,N.G6].forEach((f,i)=>tone(f,.4+i*.07,.4,{type:'sine',vol:.12}))},
-  wrong(){tone(196,0,.55,{type:'sawtooth',vol:.2,to:98});tone(185,0,.55,{type:'square',vol:.1,to:92})},
-  life(){tone(300,0,.35,{type:'sine',vol:.15,to:1400});tone(1400,.3,.15,{type:'triangle',vol:.1})},
-  safe(){[N.G4,N.C5,N.E5,N.G5,N.E5,N.G5].forEach((f,i)=>tone(f,.55+i*.1,.22,{type:'square',vol:.1}))},
-  stage(){[N.C4,N.G4,N.C5].forEach((f,i)=>tone(f,i*.15,.3,{type:'sawtooth',vol:.1}));tone(N.C5,.45,.8,{type:'square',vol:.1});tone(N.E5,.45,.8,{vol:.1});tone(N.G5,.45,.8,{vol:.1})},
-  walk(){tone(N.E5,0,.12,{type:'square',vol:.1});tone(N.C6,.1,.4,{vol:.15})},
-  win(){const m=[N.C5,N.C5,N.C5,N.G5,N.E5,N.G5,N.C6];const d=[0,.15,.3,.45,.75,.9,1.05];m.forEach((f,i)=>tone(f,d[i],i===6?1.4:.25,{type:'square',vol:.12}));[N.C5,N.E5,N.G5].forEach(f=>tone(f,1.05,1.4,{type:'sawtooth',vol:.06}))},
-  click(){tone(880,0,.05,{type:'square',vol:.05})}
+  start(){[N.C4,N.E4,N.G4,N.C5].forEach((f,i)=>tone(f,i*.14,.35,{vol:.07}));[N.C5,N.E5,N.G5].forEach(f=>tone(f,.6,1.1,{type:'sine',vol:.035}))},
+  lock(){tone(220,0,.3,{type:'sine',vol:.07});tone(196,.25,.45,{type:'sine',vol:.06})},
+  roll(d){const n=Math.floor(d/140);for(let i=0;i<n;i++)tone(330+i*10,i*.14,.08,{vol:.02+.02*i/n})},
+  correct(){[N.C5,N.E5,N.G5].forEach((f,i)=>tone(f,i*.1,.35,{type:'sine',vol:.09}));tone(N.C6,.32,.6,{type:'sine',vol:.05})},
+  wrong(){tone(330,0,.25,{type:'sine',vol:.08});tone(262,.2,.4,{type:'sine',vol:.07})},
+  life(){tone(392,0,.3,{type:'sine',vol:.07,to:784});tone(784,.28,.2,{vol:.05})},
+  safe(){[N.G4,N.C5,N.E5,N.G5].forEach((f,i)=>tone(f,.55+i*.13,.3,{vol:.06}))},
+  stage(){[N.C4,N.G4,N.C5].forEach((f,i)=>tone(f,i*.18,.35,{vol:.06}));[N.C5,N.E5,N.G5].forEach(f=>tone(f,.55,.9,{type:'sine',vol:.04}))},
+  walk(){tone(N.E5,0,.15,{vol:.06});tone(N.C5,.12,.4,{type:'sine',vol:.06})},
+  win(){[N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,i*.18,i===3?1.3:.4,{vol:.08}));[N.C5,N.E5,N.G5].forEach(f=>tone(f,.54,1.3,{type:'sine',vol:.035}))},
+  click(){tone(660,0,.05,{vol:.03})}
 };
-// heartbeat that speeds up as the money gets bigger
+// a soft heartbeat that gets only a little faster as the money gets bigger (calm audio: never racing)
 let beat=null;
-function heartbeat(level){stopBeat();const gap=Math.max(520,1100-level*40);
-  const thump=()=>{tone(70,0,.14,{type:'sine',vol:.35,to:45});tone(70,.18,.12,{type:'sine',vol:.22,to:45})};thump();beat=setInterval(thump,gap)}
+function heartbeat(level){stopBeat();const gap=Math.max(850,1200-level*25);
+  const thump=()=>{tone(70,0,.14,{type:'sine',vol:.12,to:45});tone(70,.18,.12,{type:'sine',vol:.07,to:45})};thump();beat=setInterval(thump,gap)}
 function stopBeat(){clearInterval(beat);beat=null}
 function setMute(m){muted=m;try{localStorage.setItem('wtbmMute',m?'1':'0')}catch(e){}$('mute').textContent='Sound: '+(m?'off':'on');$('mute').setAttribute('aria-pressed',m)}
 $('mute').onclick=()=>{setMute(!muted);if(!muted){ac();sfx.click()}};setMute(muted);

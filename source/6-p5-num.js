@@ -73,17 +73,17 @@ function vaultGame(stage,mode){
     $('vmMap').innerHTML=s;if(race){const cp=S.players[S.turn];$('vmMap').style.borderColor=S.over?'':cp.col;$('vmMap').style.boxShadow=S.over?'':`0 0 0 4px ${cp.col}`}hud()};
   const vaultAt=(x,y)=>S.vaults.findIndex(v=>v.x===x&&v.y===y&&v.state==='shut');
   function move(dx,dy){if(S.over||S.busy)return;const p=S.players[S.turn];if(p.bot)return;if(race&&S.steps<=0)return;const nx=p.x+dx,ny=p.y+dy;
-    if(!S.map[ny]||S.map[ny][nx]!==0){tone(120,0,.06,{type:'square',vol:.05});return}p.x=nx;p.y=ny;tone(500+(nx+ny)%5*40,0,.04,{type:'triangle',vol:.05});if(race)S.steps--;draw();
+    if(!S.map[ny]||S.map[ny][nx]!==0){tone(160,0,.07,{type:'triangle',vol:.04});return}p.x=nx;p.y=ny;tone(500+(nx+ny)%5*40,0,.04,{type:'triangle',vol:.03});if(race)S.steps--;draw();
     const vi=vaultAt(nx,ny);if(vi>=0)return openVault(vi);if(race&&S.steps<=0)setTimeout(()=>endTurn('Out of steps!'),350)}
   function announce(first,why){const p=S.players[S.turn],o=$('vmOver'),other=S.players.find(x=>x!==p),human=!p.bot,pass=!S.players.some(x=>x.bot);S.busy=true;
     o.innerHTML=`<div class="vmturncard" style="--pc:${p.col}">${why?`<p class="vmwhy">${why}</p>`:''}<div class="vmtc-tok">${tint(p.col)}</div>${first?`<p class="vmcoin">🪙 Coin toss: <b>${esc(p.name)}</b> goes first.</p>`:''}<span class="tag">${S.finalFor===S.turn?'⏱ Last turn':first?'First turn':'Next turn'}</span>
       <h3>${p.bot?'🤖 ':''}${esc(p.name)}${p.bot?'’s':'’s'} turn!</h3><p>${p.gold} gold so far${other?` · ${esc(other.name)} has ${other.gold}`:''}${S.finalFor===S.turn?'':` · reach ${RACE_GOAL} gold to win`}</p>${S.finalFor===S.turn?`<p><b>You need more than ${other.gold-p.gold} gold this turn to win${other.gold-p.gold<=150?'':' (that is more than one vault can give, so aim for the best vault you can reach)'}.</b></p>`:''}
       <p><b>${STEPS} steps</b> this turn. Trying a vault ends your turn.</p>${human?`${pass?`<p class="vmpass">📱 Pass the device to <b>${esc(p.name)}</b></p>`:''}<button class="btn primary" id="vmGo">Start ${p.name==='You'?'my':esc(p.name)+'’s'} turn ▶</button>`:'<p class="vmpass">The robot is thinking…</p>'}</div>`;
-    o.hidden=false;tone(523,0,.12,{type:'triangle',vol:.08});tone(784,.13,.18,{type:'triangle',vol:.08});qubi('gQ','wave',`${p.name}’s turn!`,true);
+    o.hidden=false;tone(523,0,.12,{type:'triangle',vol:.05});tone(784,.13,.18,{type:'triangle',vol:.05});qubi('gQ','wave',`${p.name}’s turn!`,true);
     const go=()=>{o.hidden=true;S.busy=false;S.tt[S.turn]++;draw();if(p.bot)setTimeout(botTurn,400)};if(human)$('vmGo').onclick=()=>{sfx.tap();go()};else setTimeout(()=>{if($('vmMap'))go()},1500)}
   function endTurn(why){if(S.over)return;if(race&&S.finalFor!==undefined&&S.turn===S.finalFor)return finishRace();$('vmPanel').innerHTML='';S.busy=false;if(!race)return;S.turn=(S.turn+1)%S.players.length;S.steps=STEPS;draw();announce(false,S.finalFor===S.turn&&S.finalWhy?S.finalWhy:typeof why==='string'?why:'')}
   function award(vi,ok){const v=S.vaults[vi],p=S.players[S.turn];
-    if(ok){v.state='open';p.gold+=v.val;[0,.12,.24].forEach(t=>tone(900,t,.05,{type:'square',vol:.08}));tone(1320,.4,.5,{type:'triangle',vol:.12});confetti(50)}else{v.state='jam';sfx.no()}
+    if(ok){v.state='open';p.gold+=v.val;[0,.12,.24].forEach(t=>tone(784,t,.06,{type:'triangle',vol:.04}));tone(1047,.4,.5,{type:'sine',vol:.06});confetti(50)}else{v.state='jam';sfx.no()}
     draw();if(ok){const el=$('vmv'+vi);if(el)el.classList.add('pop')}
     if(race&&p.gold>=RACE_GOAL&&S.finalFor===undefined){const oi=1-S.turn;if(S.tt[oi]<S.tt[S.turn]){S.finalFor=oi;S.finalWhy=`${p.name} reached ${RACE_GOAL} gold! ${S.players[oi].name} gets one last turn so both players have the same number of turns.`;return}return finishRace()}
     if(race&&!S.vaults.some(v=>v.state==='shut'))return finishRace();
@@ -94,13 +94,13 @@ function vaultGame(stage,mode){
         :`<p class="qt" style="font-size:1.1rem">The vault screen shows <b>${fmt(q.N)}</b>. Swipe the matching keycard.</p><div class="choices one" id="vCh"></div>`}<div id="vMsg" style="font-weight:800"></div></div>`;
     $('vmPanel').innerHTML=ask;$('vmPanel').scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'});
     const result=(ok,given)=>{v.tries++;if(ok){$('vMsg').innerHTML=`<span style="color:var(--good)">Unlocked! +${v.val} gold for ${esc(p.name)}.</span>`;lockPanel();award(vi,true);setTimeout(endIfNeeded,1200);return}
-      const el=$('vmv'+vi);if(el){el.classList.remove('deny');void el.getBoundingClientRect();el.classList.add('deny')}tone(160,0,.3,{type:'sawtooth',vol:.12});
+      const el=$('vmv'+vi);if(el){el.classList.remove('deny');void el.getBoundingClientRect();el.classList.add('deny')}tone(196,0,.3,{type:'sine',vol:.07,to:147});
       if(v.tries<2){$('vMsg').innerHTML=`<span style="color:var(--bad)">DENIED. ${given} One more try!</span>`;$('vmTry').textContent='1 try left';return}
       lockPanel();$('vMsg').innerHTML=`<span style="color:var(--bad)">The vault jammed shut. ${given}</span><div class="work" style="margin-top:8px"><span class="tag">Working</span>${vWork(q.N).map(w=>`<div>${w}</div>`).join('')}</div><button class="btn primary" id="vmGoOn" style="margin-top:8px">Continue</button>`;
       award(vi,false);if($('vmGoOn'))$('vmGoOn').onclick=endIfNeeded};
     const lockPanel=()=>$('vmPanel').querySelectorAll('.vmq button').forEach(b=>b.disabled=true);
     if(q.kind==='dial'){const val=Array(7).fill(0);const dr=()=>{$('vD').innerHTML=val.map((d,i)=>`<div class="dial ${i===0||i===3?'grp':''}"><button class="btn" data-i="${i}" data-d="1" aria-label="${PVN[i]} up">▲</button><span class="dv">${d}</span><button class="btn" data-i="${i}" data-d="-1" aria-label="${PVN[i]} down">▼</button><small>${PVS[i]}</small></div>`).join('');
-        $('vN').textContent=fmt(+val.join(''));$('vD').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;val[i]=(val[i]+ +b.dataset.d+10)%10;tone(1400,0,.03,{type:'square',vol:.05});dr()})};dr();
+        $('vN').textContent=fmt(+val.join(''));$('vD').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;val[i]=(val[i]+ +b.dataset.d+10)%10;tone(1047,0,.03,{type:'triangle',vol:.03});dr()})};dr();
       $('vGo').onclick=()=>{const g=+val.join('');result(g===q.N,`You entered ${fmt(g)}.`)}}
     else q.cards.forEach(c=>{const b=document.createElement('button');b.className='btn keycard';b.innerHTML=`<span class="kc">🔑</span>${words(c)}`;
       b.onclick=()=>{if(c===q.N){b.classList.add('ok')}else{b.classList.add('no');b.disabled=true}result(c===q.N,`That card reads ${fmt(c)}.`)};$('vCh').appendChild(b)})}
@@ -118,7 +118,7 @@ function vaultGame(stage,mode){
     S.vaults.forEach((v,i)=>{if(v.state!=='shut'||d[v.y][v.x]<0)return;const sc=v.val/(d[v.y][v.x]+4);if(!best||sc>best.sc)best={i,sc}});if(!best)return endTurn();
     const v=S.vaults[best.i],path=[];let cur=[v.x,v.y];while(cur&&!(cur[0]===p.x&&cur[1]===p.y)){path.unshift(cur);cur=pr[cur[0]+','+cur[1]]}
     let k=0;const step=()=>{if(S.over||!$('vmMap'))return;if(k>=path.length||S.steps<=0){if(p.x===v.x&&p.y===v.y)return botVault(best.i);return endTurn()}
-      [p.x,p.y]=path[k++];S.steps--;tone(420,0,.04,{type:'triangle',vol:.04});draw();setTimeout(step,170)};step()}
+      [p.x,p.y]=path[k++];S.steps--;tone(420,0,.04,{type:'triangle',vol:.025});draw();setTimeout(step,170)};step()}
   function botVault(vi){const v=S.vaults[vi];S.busy=true;$('vmPanel').innerHTML=`<div class="vmq"><b class="vmqt">🤖 Robo is cracking a ${VT[v.val].label.toLowerCase()} vault…</b><div id="vMsg"></div></div>`;
     const acc={50:.8,100:.7,150:.6}[v.val],ok1=Math.random()<acc,ok2=!ok1&&Math.random()<.5;
     setTimeout(()=>{if(!$('vMsg'))return;$('vMsg').innerHTML=ok1||ok2?`<b style="color:var(--good)">Robo unlocked it${ok2?' on the second try':''}! +${v.val} gold.</b>`:'<b style="color:var(--bad)">Robo jammed the vault!</b>';award(vi,ok1||ok2);setTimeout(endIfNeeded,1400)},1300)}

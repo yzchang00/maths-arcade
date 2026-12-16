@@ -33,7 +33,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, getDocs, getDoc, query, where, orderBy, limit, deleteDoc, updateDoc, doc, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, query, where, orderBy, limit, deleteDoc, updateDoc, doc, Timestamp, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, teacherEmails } from "./firebase-config.js";
 const TITLES=/*TITLES*/{};
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -105,6 +105,44 @@ function wireStudents(){const f=$('sfind');if(f)f.oninput=()=>{const q=f.value.t
   document.querySelectorAll('#stab tr[data-u]').forEach(r=>r.onclick=()=>{selUid=r.dataset.u;draw();const s=$('stud');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})});
   const c=$('sclose');if(c)c.onclick=()=>{selUid=null;draw()}}
 
+/* ---------- Sticker Carnival tokens (admin only): give or take tokens, with a reason the pupil sees ---------- */
+let WAL={},TLOG=[],TERR='',tokSel='',tokAmt=5,tokWhy='';
+async function loadTokens(){TERR='';try{const [w,l]=await Promise.all([getDocs(query(collection(db,'wallets'),limit(1500))),getDocs(query(collection(db,'tokenlog'),orderBy('ts','desc'),limit(40)))]);
+  WAL=Object.fromEntries(w.docs.map(d=>[d.id,d.data()]));TLOG=l.docs.map(d=>({...d.data(),t:d.data().ts?d.data().ts.toMillis():Date.now()}))}
+  catch(e){WAL={};TLOG=[];TERR='Could not load the carnival wallets ('+e.code+'). Deploy the latest firestore.rules, then press Refresh.'}}
+const SGDAY=()=>Math.floor((Date.now()+28800000)/86400000);
+function tokensCard(){const us=U.filter(x=>x.nick||x.name).sort((a,b)=>(a.cls||'').localeCompare(b.cls||'')||(a.nick||a.name||'').localeCompare(b.nick||b.name||'')),cl=[...new Set(us.map(x=>x.cls).filter(Boolean))].sort();
+  const fmtT=t=>new Date(t).toLocaleString('en-SG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  return `<div class="card" id="tokCard"><div class="row" style="justify-content:space-between"><h2>Sticker Carnival tokens</h2><a class="btn sm" href="index.html#carnival/preview">Mystery prize preview →</a></div>
+    <p class="muted" style="margin:0 0 10px">Give tokens as a reward, or take back tokens earned unfairly. Up to 50 at a time. Every change is logged with its reason, and the pupil sees a message from Qubi next time they open the carnival. Tokens never go below 0.</p>
+    ${TERR?`<p style="color:var(--bad)">${esc(TERR)}</p>`:''}
+    <div class="grid2" style="align-items:start"><div style="display:grid;gap:8px">
+      <label><span class="tag">Pupil or class</span><br><select id="tokWho" style="width:100%"><option value="">Choose…</option>${cl.map(c=>`<option value="*${esc(c)}" ${tokSel==='*'+c?'selected':''}>Everyone in ${esc(c)} (${us.filter(x=>x.cls===c).length})</option>`).join('')}${us.map(x=>`<option value="${esc(x.id)}" ${tokSel===x.id?'selected':''}>${esc(x.nick||'—')} · ${esc(x.cls||'no class')} · ${esc(x.name||'')} · ${WAL[x.id]?WAL[x.id].tokens:0} tokens</option>`).join('')}</select></label>
+      <div class="row"><span class="tag">Tokens</span><button class="btn sm" data-amt="-5">−5</button><button class="btn sm" data-amt="-1">−1</button><input id="tokAmt" inputmode="numeric" value="${tokAmt}" style="width:4.5em;text-align:center" aria-label="Number of tokens"><button class="btn sm" data-amt="1">+1</button><button class="btn sm" data-amt="5">+5</button></div>
+      <label><span class="tag">Reason (the pupil sees this)</span><br><input id="tokWhy" maxlength="60" style="width:100%" value="${esc(tokWhy)}" placeholder="e.g. Great teamwork in class today!"></label>
+      <div class="row"><button class="btn primary" id="tokGive">Give tokens</button><button class="btn" id="tokTake">Take tokens</button></div><p id="tokMsg" style="margin:0" aria-live="polite"></p></div>
+    <div><span class="tag">Recent changes</span><div class="scroll" style="max-height:260px"><table>${TLOG.map(l=>`<tr><td>${fmtT(l.t)}</td><td><b>${esc(l.nick||'—')}</b> ${esc(l.cls||'')}<br><span class="muted">${esc(l.why)}</span></td><td class="n" style="color:${l.n>0?'var(--teal)':'var(--bad)'};font-weight:800">${l.n>0?'+':''}${l.n}</td></tr>`).join('')||'<tr><td class="muted">No changes yet.</td></tr>'}</table></div></div></div></div>`}
+function wireTokens(){if(!$('tokCard'))return;const amt=()=>Math.max(1,Math.min(50,Math.abs(parseInt($('tokAmt').value)||0)));
+  $('tokWho').onchange=()=>tokSel=$('tokWho').value;$('tokWhy').oninput=()=>tokWhy=$('tokWhy').value;$('tokAmt').onchange=()=>{tokAmt=amt();$('tokAmt').value=tokAmt};
+  document.querySelectorAll('[data-amt]').forEach(b=>b.onclick=()=>{tokAmt=Math.max(1,Math.min(50,(parseInt($('tokAmt').value)||0)+(+b.dataset.amt)));$('tokAmt').value=tokAmt});
+  const apply=async sign=>{const n=amt(),why=$('tokWhy').value.trim().replace(/\s+/g,' ').slice(0,60),sel=$('tokWho').value,msg=$('tokMsg');
+    if(!sel){msg.innerHTML='<b style="color:var(--bad)">Choose a pupil or a class.</b>';return}
+    if(!why){msg.innerHTML='<b style="color:var(--bad)">Please add a reason.</b> The pupil will see it.';return}
+    const targets=sel.startsWith('*')?U.filter(x=>x.cls===sel.slice(1)):U.filter(x=>x.id===sel);
+    if(targets.length>1&&!confirm(`${sign>0?'Give':'Take'} ${n} token${n>1?'s':''} ${sign>0?'to':'from'} all ${targets.length} pupils in ${sel.slice(1)}?`))return;
+    const b=writeBatch(db),done=[],skip=[];
+    targets.forEach(u=>{const w=WAL[u.id],before=w?w.tokens:0,after=Math.max(0,Math.min(2000,before+sign*n)),d=after-before;if(!d){skip.push(u.nick||u.name||'?');return}
+      const notice={n:d,why,at:serverTimestamp()},ref=doc(db,'wallets',u.id);
+      if(w)b.update(ref,{tokens:after,notice});
+      else b.set(ref,{tokens:after,glitter:0,day:SGDAY(),earned:0,goes:0,runs:{},last:Timestamp.fromMillis(0),spins:0,free:{},notice});
+      b.set(doc(collection(db,'tokenlog')),{uid:u.id,nick:String(u.nick||'').slice(0,14),cls:String(u.cls||'').slice(0,8),n:d,why,ts:serverTimestamp()});done.push([u,after,d])});
+    if(!done.length){msg.innerHTML=`Nothing to change: ${esc(skip.join(', '))} ${skip.length>1?'have':'has'} no tokens to take.`;return}
+    $('tokGive').disabled=$('tokTake').disabled=true;
+    try{await b.commit();done.forEach(([u,after])=>{WAL[u.id]={...(WAL[u.id]||{}),tokens:after}});tokWhy='';await loadTokens();draw();
+      const m=$('tokMsg');if(m)m.innerHTML=`<b style="color:var(--teal)">Done.</b> ${sign>0?'Gave':'Took'} ${n} token${n>1?'s':''} ${sign>0?'to':'from'} ${done.length} pupil${done.length>1?'s':''}.${skip.length?' '+esc(skip.join(', '))+' had none to take.':''}`}
+    catch(e){msg.innerHTML=`<b style="color:var(--bad)">That did not save (${esc(e.code||e.message)}).</b> Check that the latest firestore.rules are deployed.`;$('tokGive').disabled=$('tokTake').disabled=false}};
+  $('tokGive').onclick=()=>apply(1);$('tokTake').onclick=()=>apply(-1)}
+
 let V=[],S=[],days=7,cls='';
 /* Each record read counts towards Firebase's free 50,000 reads a day, so the tracker reads at most this many visits per refresh. */
 const VMAX=4000;
@@ -113,6 +151,7 @@ async function load(){const cut=Timestamp.fromMillis(Date.now()-days*864e5);SERR
     const [us,ps]=await Promise.all([getDocs(query(collection(db,'users'),where('cls','in',cl),limit(1000))),getDocs(query(collection(db,'plays'),where('cls','in',cl),limit(3000)))]);
     U=us.docs.map(mapU);PL=ps.docs.map(mapP).filter(p=>p.t>=cut.toMillis()).sort((a,b)=>b.t-a.t);return}
   await loadFeedback();
+  await loadTokens();
   try{const [us,ps]=await Promise.all([getDocs(query(collection(db,'users'),orderBy('last','desc'),limit(1000))),getDocs(query(collection(db,'plays'),where('ts','>=',cut),orderBy('ts','desc'),limit(3000)))]);U=us.docs.map(mapU);PL=ps.docs.map(mapP)}
   catch(e){U=[];PL=[];SERR='Could not load the student profiles ('+e.code+'). Deploy the latest firestore.rules, then press Refresh.'}
   const [v,s]=await Promise.all([getDocs(query(collection(db,'visits'),where('ts','>=',cut),orderBy('ts','desc'),limit(VMAX))),getDocs(query(collection(db,'scores'),orderBy('ts','desc'),limit(1500)))]);
@@ -142,6 +181,7 @@ function draw(){if(!ROLE.admin){$('body').innerHTML=`<div style="display:grid;ga
   $('body').innerHTML=`<div style="display:grid;gap:12px">${V.length>=VMAX?`<p class="muted">Showing the latest ${VMAX} events only, to stay within Firebase's free daily limit. Pick a shorter period for full numbers.</p>`:''}
   <div class="kpis">${[['New feedback',FB.filter(f=>f.status!=='done').length],['Signed-in students',U.filter(x=>!cls||x.cls===cls).length],['Named players',players.size],['Devices / visits',devices.size],['Games started',starts.length],['Games finished',fin.length],['Leaderboard entries',s.length]].map(([a,b])=>`<div class="card kpi"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
   ${feedbackCard()}
+  ${tokensCard()}
   ${studentsCard()}
   <div class="card"><h2>Games started per day</h2><div class="bars">${D.map(d=>`<div><i style="height:${Math.max(2,d.n/mx*140)}px"><em>${d.n||''}</em></i><small>${N>14?d.k.split(' ')[0]:d.k}</small></div>`).join('')}</div></div>
   <div class="grid2"><div class="card"><h2>Most played games</h2><div class="scroll"><table><tr><th>Game</th><th class="n">Started</th><th class="n">Finished</th><th class="n">Avg score</th></tr>${games.map(([g,o])=>`<tr><td>${esc(title(g))} <span class="pill">${esc(lvl(g))}</span></td><td class="n">${o.s}</td><td class="n">${o.f}</td><td class="n">${o.sc.length?Math.round(o.sc.reduce((a,b)=>a+b,0)/o.sc.length):'—'}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No games yet</td></tr>'}</table></div></div>
@@ -149,7 +189,7 @@ function draw(){if(!ROLE.admin){$('body').innerHTML=`<div style="display:grid;ga
   <div class="card"><div class="row" style="justify-content:space-between"><h2>Players</h2><input id="find" placeholder="Search nickname"></div><div class="scroll"><table id="ptab"><tr><th>Nickname</th><th>Class</th><th class="n">Started</th><th class="n">Finished</th><th>Most played</th><th>Last seen</th></tr>${pl.map(p=>{const top=Object.entries(p.g).sort((a,b)=>b[1]-a[1])[0];return `<tr data-n="${esc(p.nick.toLowerCase())}"><td><b>${esc(p.nick)}</b></td><td>${esc(p.cls)}</td><td class="n">${p.s}</td><td class="n">${p.f}</td><td>${top?esc(title(top[0]))+` ×${top[1]}`:'—'}</td><td>${fmtT(p.last)}</td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No named players yet</td></tr>'}</table></div></div>
   <div class="grid2"><div class="card"><h2>Recent activity</h2><div class="scroll"><table><tr><th>When</th><th>Who</th><th>What</th></tr>${v.slice(0,80).map(x=>`<tr><td>${fmtT(x.t)}</td><td>${x.nick?esc(x.nick)+(x.cls?' · '+esc(x.cls):''):'<span class="muted">guest ('+esc(x.device)+')</span>'}</td><td>${{open:'Opened the arcade',start:'Started '+esc(title(x.game)),finish:'Finished '+esc(title(x.game))+(x.score>=0?` (score ${x.score})`:''),join:'Added a nickname'}[x.event]||esc(x.event)}</td></tr>`).join('')}</table></div></div>
   <div class="card"><h2>Leaderboard scores <span class="muted" style="font-size:14px">(delete rude names or test entries)</span></h2><div class="scroll"><table><tr><th>Player</th><th>Game</th><th>Level</th><th class="n">Score</th><th></th></tr>${s.slice(0,150).map(x=>`<tr><td><b>${esc(x.nick)}</b> ${esc(x.cls)}</td><td>${esc(x.title||title(x.game))}</td><td>${({easy:'Easy',mixed:'Medium',hard:'Hard'})[x.diff]||(x.diff?'—':'Older')}</td><td class="n">${x.score}</td><td><button class="btn sm" data-del="${x.id}">Delete</button></td></tr>`).join('')}</table></div></div></div></div>`;
-  wireStudents();wireFeedback();
+  wireStudents();wireFeedback();wireTokens();
   $('find').oninput=()=>{const q=$('find').value.trim().toLowerCase();document.querySelectorAll('#ptab tr[data-n]').forEach(r=>r.hidden=!!q&&!r.dataset.n.includes(q))};
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this score from the leaderboard?'))return;await deleteDoc(doc(db,'scores',b.dataset.del));S=S.filter(x=>x.id!==b.dataset.del);draw()})}
 function csv(){const rows=[['time','event','game','nickname','class','device','visit id'],...V.map(x=>[new Date(x.t).toISOString(),x.event,title(x.game),x.nick,x.cls,x.device,x.sid])];

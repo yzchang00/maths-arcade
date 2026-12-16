@@ -13,7 +13,7 @@ function arcLog(event,game,score){if(!window.ARCB)return;const me=myProfile();
 function arcPlay(id,score,o){const G=GAMES[id],me=arcMe()||{},c=typeof ctx!=='undefined'&&ctx&&ctx.id===id?ctx:null;if(!G||!window.ARCB.play)return;
   window.ARCB.play({game:id,title:G.title,level:G.level||'',strand:G.strand||'',topic:G.topic||'',diff:o.diff||(hasDiff(id)&&c?c.level:'-'),mode:o.mode||'solo',
     score:Math.max(0,Math.min(SCORECAP[id]||1000,Math.round(score))),max:c&&hasDiff(id)?c.G.rounds*10:0,stars:o.stars==null?-1:o.stars,
-    res:c&&c.res?c.res.join('').slice(0,40):'',rt:c&&c.rt?c.rt.join(',').slice(0,120):'',nick:me.nick||'',cls:me.cls||''}).catch(()=>{})}
+    res:c&&c.res?c.res.join('').slice(0,40):'',rt:c&&c.rt?c.rt.join(',').slice(0,120):'',nick:me.nick||'',cls:me.cls||''}).then(r=>{if(r&&window.carnivalEarned)carnivalEarned(r)}).catch(()=>{})}
 /* difficulty of the game just played: Easy / Medium / Hard for normal games, '-' for games with their own start screen */
 const DIFFS=[['easy','Easy'],['mixed','Medium'],['hard','Hard'],['old','Older']],DIFFPTS={easy:1,mixed:2,hard:3,old:1};
 /* Champion points for one result: 3 stars in Solo. Easy/Medium/Hard = 1/2/3; scores saved before levels existed ("old") = 1; PSLE Quest = 3. */
@@ -27,7 +27,7 @@ const hasDiff=id=>GAMES[id]&&!GAMES[id].custom&&!GAMES[id].ownStart;
 async function arcReport(id,score,o={}){if(!window.ARCB)return;if(!o.again)arcLog('finish',id,score);
   if(signedIn()&&!o.played){arcPlay(id,score,o);o={...o,played:1}}
   const me=myProfile();
-  if(!signedIn()){lbNote('You are playing as a <b>guest</b>, so this score is not saved. <button class="btn sm" id="lbJoin">Sign in with Google to save it</button>',()=>$('lbJoin').onclick=()=>playerPrompt(()=>arcReport(id,score,{...o,again:1})));return}
+  if(!signedIn()){lbNote('You are playing as a <b>guest</b>, so this score is not saved and earns no carnival tokens. <button class="btn sm" id="lbJoin">Sign in with Google to save it</button>',()=>$('lbJoin').onclick=()=>playerPrompt(()=>arcReport(id,score,{...o,again:1})));return}
   if(!me){lbNote('<button class="btn" id="lbJoin">🏆 Pick a nickname for the leaderboard</button>',()=>$('lbJoin').onclick=()=>playerPrompt(()=>arcReport(id,score,{...o,again:1})));return}
   if(me.cls&&!okClass(String(me.cls).toUpperCase()))return lbNote(`Your class "${esc(me.cls)}" doesn't look like a class. <button class="btn sm" id="lbFix">Fix my class</button>`,()=>$('lbFix').onclick=()=>playerPrompt(()=>arcReport(id,score,{...o,again:1})));
   const G=GAMES[id],diff=o.diff||(hasDiff(id)&&ctx&&ctx.id===id?ctx.level:'-');
@@ -69,7 +69,7 @@ function staffCorner(){var u=window.ARCB&&window.ARCB.user,h=location.hash.slice
   a.textContent='🛠 '+(u.admin?'Tracker':'My classes')}
 window.addEventListener('hashchange',function(){setTimeout(staffCorner,0)});window.addEventListener('arcb-auth',function(){setTimeout(staffCorner,0)});window.addEventListener('arcb-ready',function(){setTimeout(staffCorner,0)});
 function hubPlayerBar(){if(!window.ARCB)return '';const me=myProfile(),u=window.ARCB.user;
-  const champs='<a class="btn primary" href="#leaderboard" style="text-decoration:none;display:inline-flex;align-items:center">🏆 Champions</a>';
+  const champs='<a class="btn primary" href="#carnival/board" style="text-decoration:none;display:inline-flex;align-items:center">🏆 Champions</a><a class="btn" href="#carnival" style="text-decoration:none;display:inline-flex;align-items:center">🎪 Carnival</a>';
   if(!u)return `<div class="row lbbar"><span class="pill" title="Guests can play everything, but scores and progress are not saved">👤 Guest</span>${window.ARCB.canSignIn?'<button class="btn" id="lbIn" title="Create a profile to save your scores and progress">☁️ Sign in with Google</button>':''}${champs}</div>`;
   return `<div class="row lbbar"><span class="pill">👤 ${me?esc(me.nick)+(me.cls?' · '+esc(me.cls):''):'No nickname yet'}</span><button class="btn" id="lbWho">${me?'Change':'Pick a nickname'}</button>${champs}<span class="pill" title="Your progress is saved to your Google account">☁️ Saved${u.first?' · '+esc(u.first):''}</span><button class="btn" id="lbOut">Sign out</button></div>`}
 function wireHubPlayer(){const b=$('lbWho');if(b)b.onclick=()=>playerPrompt();

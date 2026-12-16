@@ -362,7 +362,7 @@ const FNH={swap:['"Percent" means "out of 100". a% of b = a ÷ 100 × b.','Work 
  true25:['Run the price through each machine.','Up 25% is × 1.25. Down 20% is × 0.8.','1.25 × 0.8 = ?']};
 addGame('s1-news',{level:'Sec 1',sec:'s1',strand:'num',glyph:'📰',music:'news',title:'Fake News Desk',topic:'Percentage change and reverse percentage',
  how:'Reporters rush in with percentage headlines, many from real Singapore news. Stamp each one TRUE or FAKE, investigate with hands-on tools, then publish or fix your call. Core: one-step claims. Stretch: two-step changes and reverse percentage. Challenge: ratios, compound changes and spot-the-flaw stories.',rounds:8,
- round(api,r){const T=TIER();if(r===0||!ctx.fnPlan){const P=FNPOOL[T];ctx.fnPlan=[P.first,...shuffle([...new Set(P.rest)]).slice(0,7)];while(ctx.fnPlan.length<8)ctx.fnPlan.push(pick(P.rest))}
+ round(api,r){const T=TIER();if(r===0||!ctx.fnPlan){const P=FNPOOL[T];ctx.fnPlan=olShared(()=>{const p=[P.first,...shuffle([...new Set(P.rest)]).slice(0,7)];while(p.length<8)p.push(pick(P.rest));return p})}
   let t=ctx.fnPlan[r];try{(QHINTS['s1-news']=QHINTS['s1-news']||[])[r]=FNH[t]||FNHINTS[0]}catch(e){}
   if(t==='simple')return fnSimpleRound(api,T);if(t==='gst')return fnGstRound(api,T);if(t==='order')return fnOrderRound(api,T);if(t==='ratio')return fnRatioRound(api,T);
   if(t==='girls')return fnGirlsRound(api,T);if(t==='pofp')return fnPofPRound(api,T);if(t==='flaw')return fnFlawRound(api,T);

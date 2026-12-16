@@ -60,16 +60,20 @@ function olCfgDefaults(id){const G=GAMES[id],O=G&&G.online;if(!ONLINE.cfg){const
 function olHostCfg(){const h=hostPeer();if(ONLINE.host||!h)return ONLINE.cfg||{};return {topic:h.presence.topic||null,teams:+h.presence.teams||2}}
 function olSettingsBox(h){const G=ctx.G,O=G.online,cfg=olHostCfg(),topicName=O&&O.topics?((O.topics.find(t=>t[0]===cfg.topic)||O.topics[0])[1]):'';
   if(!ONLINE.host){const parts=[`<b>${esc(G.title)}</b>`];if(O&&(O.teamsChoice||O.fixedTeams))parts.push(`${O.fixedTeams||cfg.teams} teams`);if(ctx.id==='party-bingo'&&topicName)parts.push(topicName);
-    if(!G.custom)parts.push('Medium: starts easy, gets harder');else if(topicName)parts.push(topicName);return `<p class="olset">🎮 ${[...new Set(parts)].filter(Boolean).join(' · ')}</p>`}
-  const games=ORDER.filter(olCan),lv=['P4','P5','P6','All levels'];
-  return `<div class="olsettings"><label><b>Game</b><select id="olGame" class="num">${lv.map(l=>`<optgroup label="${l==='All levels'?'Party games':l}">${games.filter(id=>GAMES[id].level===l).map(id=>`<option value="${id}" ${id===ctx.id?'selected':''}>${esc(GAMES[id].title)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-    ${G.custom?'':`<span class="olfix"><b>Level</b>Medium: starts easy, gets harder</span>`}
+    if(!G.custom)parts.push(olLvText(G));else if(topicName)parts.push(topicName);return `<p class="olset">🎮 ${[...new Set(parts)].filter(Boolean).join(' · ')}</p>`}
+  const games=ORDER.filter(olCan),lv=[...new Set(['P4','P5','P6',...games.map(id=>GAMES[id].level).filter(l=>l!=='All levels'),'All levels'])]; /* Secondary levels (Sec 1, Sec 2...) appear automatically */
+  /* The game is the one the host opened the room from, so it shows as a name. "Play a different game" opens the list. */
+  const pick=ONLINE.pickGame?`<label><b>Game</b><select id="olGame" class="num">${lv.map(l=>`<optgroup label="${l==='All levels'?'Party games':l.replace(/^Sec /,'Secondary ')}">${games.filter(id=>GAMES[id].level===l).map(id=>`<option value="${id}" ${id===ctx.id?'selected':''}>${esc(GAMES[id].title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`:`<span class="olfix"><b>Game</b><span style="color:var(--ink)">${esc(G.title)}</span><button class="btn sm" id="olPick" style="justify-self:start">Play a different game</button></span>`;
+  return `<div class="olsettings">${pick}
+    ${G.custom?'':`<span class="olfix" style="align-self:start"><b>Level</b>${olLvText(G)}</span>`}
     ${O&&O.topics?`<label><b>${ctx.id==='party-bingo'?'Clues':'Questions'}</b><select id="olTopic" class="num">${O.topics.map(([k,t])=>`<option value="${k}" ${k===cfg.topic?'selected':''}>${t}</option>`).join('')}</select></label>`:''}
-    ${O&&O.teamsChoice?`<label><b>Teams</b><select id="olTeams" class="num">${O.teamsChoice.map(n=>`<option value="${n}" ${n===cfg.teams?'selected':''}>${n} teams</option>`).join('')}</select></label>`:''}</div>
-    <p class="qs" style="margin:0">Everyone in the room gets the same mix of questions, from easy to harder, so the game is fair for all.</p>`}
+    ${O&&O.teamsChoice?`<label><b>Teams</b><select id="olTeams" class="num">${O.teamsChoice.map(n=>`<option value="${n}" ${n===cfg.teams?'selected':''}>${n} teams</option>`).join('')}</select></label>`:''}</div>`}
+/* Online rooms always play the middle level: Medium for Primary, Stretch for Secondary */
+const olLvText=G=>G&&G.sec?'Stretch: the same skills with tougher numbers':'Medium: starts easy, gets harder';
 function wireSettings(){
 
-  if($('olGame'))$('olGame').onchange=()=>{const id=$('olGame').value;if(!olCan(id))return;sfx.tap();olCfgDefaults(id);ONLINE.gid=id;MODE='online';
+  if($('olPick'))$('olPick').onclick=()=>{sfx.tap();ONLINE.pickGame=true;drawLobby();if($('olGame'))$('olGame').focus()};
+  if($('olGame'))$('olGame').onchange=()=>{const id=$('olGame').value;if(!olCan(id))return;sfx.tap();ONLINE.pickGame=false;olCfgDefaults(id);ONLINE.gid=id;MODE='online';
     const lvl='mixed';ONLINE.room.presence({game:id,level:lvl,topic:ONLINE.cfg.topic,teams:ONLINE.cfg.teams,status:'lobby'}).catch(()=>{});
     ONLINE.pending=()=>playGame(id,{setup:true,level:lvl});location.hash=id};
   if($('olTopic'))$('olTopic').onchange=()=>{ONLINE.cfg.topic=$('olTopic').value;ONLINE.room.presence({topic:ONLINE.cfg.topic}).catch(()=>{});sfx.tap()};
