@@ -11,9 +11,7 @@
       "README.md",
       "source/**",
       "**/.*",
-      "**/node_modules/**",
-      "bearings-battleship/database.rules.json",
-      "bearings-battleship/README.md"
+      "**/node_modules/**"
     ],
     "headers": [
       {
@@ -62,8 +60,5 @@
   },
   "firestore": {
     "rules": "firestore.rules"
-  },
-  "database": {
-    "rules": "bearings-battleship/database.rules.json"
   }
 }
