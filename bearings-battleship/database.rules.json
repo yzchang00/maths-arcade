@@ -1,0 +1,37 @@
+{
+  "rules": {
+    "games": {
+      "$code": {
+        ".read": "$code.matches(/^[0-9]{4}$/)",
+        "meta":  { ".write": true },
+        "state": { ".write": true, ".validate": "newData.isString() && newData.val().length < 20" },
+        "round": { ".write": true },
+        "paused": { ".write": true },
+        "teams": { ".write": true },
+        "sunk": { ".write": true },
+        "count": { ".write": true, ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50" },
+        "players": {
+          ".write": "!newData.exists()",
+          "$pid": {
+            ".write": true,
+            ".validate": "newData.hasChild('name')",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" }
+          }
+        },
+        "shots": {
+          ".write": "!newData.exists()",
+          "$key": { "$pid": { ".write": "!data.exists()", ".validate": "newData.hasChildren(['b', 'd', 't'])" } }
+        },
+        "answers": {
+          ".write": "!newData.exists()",
+          "$key": {
+            "$pid": {
+              ".write": "!data.exists()",
+              ".validate": "newData.hasChildren(['v', 't']) && newData.child('v').isString() && newData.child('v').val().length <= 20"
+            }
+          }
+        }
+      }
+    }
+  }
+}
