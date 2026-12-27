@@ -13,7 +13,7 @@ function arcLog(event,game,score){if(!window.ARCB)return;const me=myProfile();
 function arcPlay(id,score,o){const G=GAMES[id],me=arcMe()||{},c=typeof ctx!=='undefined'&&ctx&&ctx.id===id?ctx:null;if(!G||!window.ARCB.play)return;
   window.ARCB.play({game:id,title:G.title,level:G.level||'',strand:G.strand||'',topic:G.topic||'',diff:o.diff||(hasDiff(id)&&c?c.level:'-'),mode:o.mode||'solo',
     score:Math.max(0,Math.min(SCORECAP[id]||1000,Math.round(score))),max:c&&hasDiff(id)?c.G.rounds*10:0,stars:o.stars==null?-1:o.stars,
-    res:c&&c.res?c.res.join('').slice(0,40):'',rt:c&&c.rt?c.rt.join(',').slice(0,120):'',nick:me.nick||'',cls:me.cls||''}).then(r=>{if(r&&window.carnivalEarned)carnivalEarned(r)}).catch(()=>{})}
+    res:c&&c.res?c.res.join('').slice(0,40):'',rt:c&&c.rt?c.rt.join(',').slice(0,120):'',nick:me.nick||'',cls:me.cls||''}).then(r=>{if(r&&window.carnivalEarned)carnivalEarned(r);if(window.mvSaved)mvSaved(id)}).catch(()=>{})}
 /* difficulty of the game just played: Easy / Medium / Hard for normal games, '-' for games with their own start screen */
 const DIFFS=[['easy','Easy'],['mixed','Medium'],['hard','Hard'],['old','Older']],DIFFPTS={easy:1,mixed:2,hard:3,old:1};
 /* Champion points for one result: 3 stars in Solo. Easy/Medium/Hard = 1/2/3; scores saved before levels existed ("old") = 1; PSLE Quest = 3. */

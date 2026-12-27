@@ -26,9 +26,9 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
 
   // ---- Saved progress (only for pupils who choose to sign in with Google) ----
   // Stored in players/{uid}: just the game progress below. No email or real name is saved.
-  const KEEP = /^(arcMe|arcBest_|arcLvl_|arcLevel|vmBest|rqMix)/;
+  const KEEP = /^(arcMe|arcBest_|arcLvl_|arcLevel|vmBest|rqMix|arcMV_)/;
   const LS = window.localStorage, rawSet = Storage.prototype.setItem;
-  const progKeys = () => { const a = []; try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (KEEP.test(k)) a.push(k); } } catch (e) {} return a; };
+  const progKeys = () => { const a = []; try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (KEEP.test(k) && (!k.startsWith("arcMV_") || (user && k === "arcMV_" + user.uid))) a.push(k); } } catch (e) {} return a; };
   const snapshot = () => { const o = {}; progKeys().slice(0, 400).forEach(k => o[k.slice(0, 60)] = String(LS.getItem(k)).slice(0, 300)); return o; };
   const isNum = v => v != null && v !== "" && !isNaN(+v);
   let user = null, timer = null;
@@ -46,6 +46,9 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
         if (c && c.nick) rawSet.call(LS, k, cv);                                   // the account's nickname wins
       } else if ((k.startsWith("arcBest_") || k === "vmBest") && isNum(cv)) {
         if (!isNum(lv) || +cv > +lv) rawSet.call(LS, k, cv);                         // keep the higher best score
+      } else if (k.startsWith("arcMV_") && lv != null) {                              // Drone Dive's music videos: the further one wins, and photos of the same video add up
+        try { const c = JSON.parse(cv), l = JSON.parse(lv); if (c.n > l.n) rawSet.call(LS, k, cv);
+          else if (c.n === l.n) rawSet.call(LS, k, JSON.stringify({ n: l.n, a: [...l.a].map((z, i) => z === "1" || c.a[i] === "1" ? "1" : "0").join("") })); } catch (e) {}
       } else if (lv == null) rawSet.call(LS, k, cv);
     }
   };
@@ -146,6 +149,12 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     async special(sid, src, extra, top) { const b = writeBatch(db), me = myNick();
       b.set(doc(db, "stickers", user.uid + "_" + sid), { uid: user.uid, sid, src, ...extra, ts: serverTimestamp() });
       CARN.boardAdd(b, sid, top, false, me); await b.commit(); },
+    // All 8 music videos found: the exclusive sticker and 20 tokens, saved together, once per pupil. Returns the wallet.
+    async filmStar(sid, proof, owned, top) { const w = await CARN.wallet(), b = writeBatch(db), me = myNick();
+      if (owned && w.film) return w;
+      if (!owned) { b.set(doc(db, "stickers", user.uid + "_" + sid), { uid: user.uid, sid, src: "film", proof, ts: serverTimestamp() }); CARN.boardAdd(b, sid, top, false, me); }
+      if (!w.film) b.update(CARN.W(), { tokens: increment(20), film: true });
+      await b.commit(); return CARN.wallet(); },
     // This pupil's own 3-star leaderboard entries (for mastery stickers).
     async myStars() { const s = await getDocs(query(collection(db, "scores"), where("uid", "==", user.uid), where("stars", "==", 3), limit(500)));
       return s.docs.map(x => ({ id: x.id, game: x.data().game, diff: x.data().diff })); },
@@ -174,6 +183,10 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
       score: Math.round(p.score) || 0, max: Math.round(p.max) || 0, stars: p.stars == null ? -1 : p.stars,
       res: clean(p.res, 40), rt: clean(p.rt, 120), ts: serverTimestamp() };
       try { return await CARN.earn(data); } catch (e) { console.warn("Tokens not added", e); await addDoc(collection(db, "plays"), data); return { earned: 0, why: "error" }; } },
+    // Ids of this pupil's saved Drone Dive games with at least one flight solved, oldest first. Each music video sticker needs one more of them.
+    films: async () => { if (!user) return []; const s = await getDocs(query(collection(db, "plays"), where("uid", "==", user.uid), where("game", "==", "am-drone"), limit(400)));
+      return s.docs.map(x => ({ id: x.id, res: x.data().res || "", t: x.data().ts ? x.data().ts.toMillis() : 0 }))
+        .filter(x => /[12]/.test(x.res)).sort((a, b) => a.t - b.t).map(x => x.id); },
     // ---- Sticker Carnival (Google sign-in only). The rules in firestore.rules re-check every number written here. ----
     carn: CARN,
     // Called after the pupil picks or changes their nickname or class.
@@ -273,7 +286,7 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     user = null; window.ARCB.user = null;
     if (u && !u.isAnonymous) {
       try { const s = await getDoc(doc(db, "players", u.uid)); if (s.exists()) mergeIn(s.data().p); } catch (e) { console.warn("Could not load progress", e); }
-      user = u; window.ARCB.user = { first: clean((u.displayName || "").split(" ")[0], 20), admin: false, staff: false };
+      user = u; window.ARCB.user = { id: u.uid, first: clean((u.displayName || "").split(" ")[0], 20), admin: false, staff: false };
       save();
       touchUser(u).catch(e => console.warn("Profile not saved", e));
       staffOf(u).then(r => { if (window.ARCB.user && user === u) { Object.assign(window.ARCB.user, r); if (r.staff) dispatchEvent(new Event("arcb-auth")); } });

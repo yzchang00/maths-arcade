@@ -135,7 +135,8 @@ function classicStep(S,n,t){const mtone=mtoneC;const st=60/S.bpm/4,s=n%16,bar=Ma
   S.form[bar].forEach(ev=>{if(ev.s===s)mtone(t,midiF(mnote(S,ch+ev.d,S.chill?0:1)),ev.len*st*.92,S.lead,S.chill?.085:.045)})}
 function mtoneC(t,f,dur,type,vol){const c=AC,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);
   g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(MUSIC.gain);o.start(t);o.stop(t+dur+.05)}
-function playMusic(key){if(!MUSIC.on)return stopMusic();const c=ac();if(!c||c.state!=='running')return;if(MUSIC.key===key&&MUSIC.timer)return;
+function playMusic(key){if(!MUSIC.on)return stopMusic();if(MVON)return;  /* a Qubi music video is playing (30-qubi-mv.js) */
+  const c=ac();if(!c||c.state!=='running')return;if(MUSIC.key===key&&MUSIC.timer)return;
   stopMusic(true);MUSIC.key=key;MUSIC.song=compose(key);MUSIC.gain=c.createGain();MUSIC.gain.gain.setValueAtTime(.0001,c.currentTime);const cl=MUSIC.song.classic;MUSIC.gain.gain.exponentialRampToValueAtTime(Math.max(.0001,songLvl()*VOL.m),c.currentTime+(cl?.8:2.5));
   /* calm songs: a low-pass filter on the whole song rounds off any bright edges */
   if(cl)MUSIC.gain.connect(c.destination);else{const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;lp.Q.value=.5;MUSIC.gain.connect(lp).connect(c.destination);MUSIC.gain._lp=lp}

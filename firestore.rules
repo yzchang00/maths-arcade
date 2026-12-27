@@ -36,7 +36,7 @@ service cloud.firestore {
         'p6-fdiv': 80, 'p6-pchange': 80, 'p6-ratio': 80, 'p6-algebra': 80, 'p6-circle': 80, 'p6-cuberoot': 80,
         'p6-chain': 80, 'p6-average': 80, 'p4-diner': 80, 'p4-train': 80, 'p4-compass': 80, 'p5-pizza': 80,
         'p5-pshop': 80, 'p6-pie': 80, 'party-tug': 1000, 'party-bingo': 1000, 'party-wall': 1000, 'p6-quest': 100,
-        'party-team': 1000, 'sg-journeys': 80, 'sg-journeys-2': 80, 'world-journeys': 80, 's1-primes': 80, 's1-integers': 80, 's1-estimate': 80, 's1-bouncer': 80, 's1-split': 80, 's1-news': 80, 's1-tables': 80, 'p5-hawker': 100, 's1-ratio': 80, 's1-sale': 80, 's1-algebra': 80, 's3-sonar': 150
+        'party-team': 1000, 'sg-journeys': 80, 'sg-journeys-2': 80, 'world-journeys': 80, 's1-primes': 80, 's1-integers': 80, 's1-estimate': 80, 's1-bouncer': 80, 's1-split': 80, 's1-news': 80, 's1-tables': 80, 'p5-hawker': 100, 's1-ratio': 80, 's1-sale': 80, 's1-algebra': 80, 's3-sonar': 150, 'am-drone': 80
       };
     }
     // Class: empty, or letters/numbers/dash starting with a letter or number (5B, P5-2, 6E1).
@@ -281,6 +281,14 @@ service cloud.firestore {
         return n.diff(o).affectedKeys().hasOnly(['glitter','swap']) && o.glitter >= 10 && n.glitter == o.glitter - 10
           && (n.swap in scC() || n.swap in scR()) && !exists(st) && existsAfter(st);
       }
+      // All 8 music videos (Drone Dive): 20 tokens, once ever, for a pupil who has the Music Video Star sticker (checked below at stickers).
+      // It is on top of the 15 tokens a day. "film" marks the wallet as paid.
+      function filmPay() {
+        let o = resource.data;
+        let n = request.resource.data;
+        return n.diff(o).affectedKeys().hasOnly(['tokens','film']) && o.get('film', false) == false && n.film == true
+          && n.tokens == o.tokens + 20 && existsAfter(/databases/$(database)/documents/stickers/$(request.auth.uid + '_mv-star'));
+      }
       // The pupil has read the admin's message.
       function noticeOk() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notice']) && request.resource.data.notice == null; }
       // The admin gives or takes up to 50 tokens, with a reason the pupil sees. Tokens never go below 0.
@@ -295,7 +303,7 @@ service cloud.firestore {
       }
       allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
       allow create: if (hasAccount() && request.auth.uid == uid && wNew()) || (isAdmin() && wAdminNew());
-      allow update: if (hasAccount() && request.auth.uid == uid && (earnOk() || goOk() || dupOk() || swapOk() || noticeOk())) || adminOk();
+      allow update: if (hasAccount() && request.auth.uid == uid && (earnOk() || goOk() || dupOk() || swapOk() || filmPay() || noticeOk())) || adminOk();
       allow delete: if isAdmin();
     }
 
@@ -341,6 +349,20 @@ service cloud.firestore {
           || (d.sid == 'm-pct' && p.size() == 3 && scoreOk(p[0], 'p5-pshop') && scoreOk(p[1], 'p6-pchange') && scoreOk(p[2], 's1-news'))
           || (d.sid == 'm-prime' && p.size() == 3 && scoreOk(p[0], 's1-bouncer') && scoreOk(p[1], 's1-split') && scoreOk(p[2], 's1-tables')));
       }
+      // Music video stickers: different saved Drone Dive games of this pupil, each with at least one flight solved. "proof" lists the play ids.
+      function filmed(pid) {
+        let s = get(/databases/$(database)/documents/plays/$(pid)).data;
+        return s.uid == request.auth.uid && s.game == 'am-drone' && s.res.matches('^0*[12][0-2]*$');
+      }
+      // Each of the 8 music videos has its own sticker: the sticker of video n needs n saved games. Music Video Star needs 8. (FILMV in source/24-carnival.js has the same order.)
+      function filmNo() {
+        return {'mv-turn': 1, 'mv-root': 2, 'mv-line': 3, 'mv-agent': 4, 'mv-half': 5, 'mv-take': 6, 'mv-inside': 7, 'mv-duet': 8, 'mv-star': 8};
+      }
+      function filmOk(p, n) {
+        return p is list && p.size() == n && p.toSet().size() == n && filmed(p[0])
+          && (n < 2 || filmed(p[1])) && (n < 3 || filmed(p[2])) && (n < 4 || filmed(p[3])) && (n < 5 || filmed(p[4]))
+          && (n < 6 || filmed(p[5])) && (n < 7 || filmed(p[6])) && (n < 8 || filmed(p[7]));
+      }
       function stOk() {
         let d = request.resource.data;
         let w = /databases/$(database)/documents/wallets/$(request.auth.uid);
@@ -349,6 +371,7 @@ service cloud.firestore {
           && ((d.src == 'spin' && d.go is int && spinGives(d))
             || (d.src == 'swap' && getAfter(w).data.swap == d.sid && getAfter(w).data.glitter == get(w).data.glitter - 10)
             || (d.src == 'mystery' && ((d.sid == 'my-ticket' && d.ans == [12, 45, 3]) || (d.sid == 'my-key' && d.ans == [53, 44, 25])))
+            || (d.src == 'film' && d.sid in filmNo() && filmOk(d.proof, filmNo()[d.sid]))
             || (d.src == 'mastery' && masteryOk(d)));
       }
       allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();

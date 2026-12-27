@@ -1028,6 +1028,269 @@ A.push({id:'bearings',lvl:'s3',code:'G4.4 · Bearings',g:'🧭',c:'var(--teal)',
       return{prompt:`From A, the line to B is ${a}° from the ${q[0]} line, on the ${q[1]} side. Find the bearing of B from A.`,choices:uq([{t:f3(q[2]),ok:true},{t:f3(a),why:`${a}° is measured from the ${q[0]} line. A bearing is measured from North, clockwise.`},{t:f3(q[0]==='South'?(q[1]==='East'?180+a:180-a):a),why:`That puts B on the wrong side of the ${q[0]} line. Sketch it: ${q[1]} side.`},{t:f3(90+a),why:'That measures from the East line. Every bearing starts from the North line.'},{t:f3(270+a),why:'That measures from the West line. Every bearing starts from the North line.'}]),explain:`${q[0]==='South'?`South is 180°. ${q[1]==='East'?'Turning back towards East is less':'Going past South towards West is more'}: 180° ${q[1]==='East'?'−':'+'} ${a}° = ${f3(q[2])}.`:`West of North means a full turn less ${a}°: 360° − ${a}° = ${f3(q[2])}.`}`}}
     const v=ri(1,9);return{prompt:`A bearing measures ${v}° clockwise from North. How is it written?`,choices:[{t:`00${v}°`,ok:true},{t:`${v}°`,why:'Bearings always use three figures, so add zeros in front.'},{t:`${v}0°`,why:`That is ${v*10}°, ten times bigger. Put the zeros in front, not behind.`},{t:`${v}00°`,why:'Zeros go in front of the digits, not after them.'}],explain:`Bearings have three figures: ${v}° is written 00${v}°.`}}});
 
+/* ================= A-MATHS · QUADRATIC FUNCTIONS =================
+   'quadratics'   = Quadratics Lab (pupils): build the square with algebra plates and discs, move the curve, spot the slip.
+   'algebraboard' = Algebra Disc Board (teachers): put plates or discs on a board and arrange them into a rectangle to factorise. */
+const QC={x2:'#b9b0ff',x:'#8fdcd4',o:'#ffd257',neg:'#f7a199',ink:'#16233a'};
+const qB=(h,v='x')=>h?`(${v} ${h<0?'+':M} ${num(Math.abs(h))})`:v;                       /* (x − h) */
+const qV=(a,h,k)=>`${a===1?'':a===-1?M:num(a)}${qB(h)}²${k?` ${k<0?M:'+'} ${num(Math.abs(k))}`:''}`;
+const qT=(n)=>`${n<0?M:'+'} ${num(Math.abs(n))}`;
+/* one algebra plate (rectangle) or disc (circle). t: 'x2' | 'x' | 'o', s: +1 | −1 */
+const qLab=(t,s)=>`${s<0?M:''}${t==='x2'?'x²':t==='x'?'x':'1'}`;
+function qPiece(t,s,x,y,w,h,o={}){const f=s<0?QC.neg:QC[t],st=o.new?'#5f50ec':QC.ink,sw=o.new?3.5:1.6,fs=o.fs||Math.min(20,Math.max(11,Math.min(w,h)*.52));
+  const body=o.disc?`<circle cx="${x+w/2}" cy="${y+h/2}" r="${Math.min(w,h)/2-1.5}" fill="${f}" stroke="${st}" stroke-width="${sw}"/>`:`<rect x="${x+.8}" y="${y+.8}" width="${w-1.6}" height="${h-1.6}" rx="4" fill="${f}" stroke="${st}" stroke-width="${sw}"/>`;
+  return `<g opacity="${o.dim?.3:1}">${body}${o.nolab?'':`<text x="${x+w/2}" y="${y+h/2+fs*.36}" text-anchor="middle" font-size="${fs}" style="fill:${QC.ink};font-weight:800">${qLab(t,s)}</text>`}</g>`}
+/* picture of several curves on one plane */
+function qPlot(cs,o={}){const P=plane({x0:o.x0??-3,x1:o.x1??9,y0:o.y0??-6,y1:o.y1??12,W:o.W||440,H:o.H||330});let s=P.grid(1,2,2,4);
+  cs.forEach(c=>{let p='';for(let x=P.ix(0);x<=P.ix(P.W)+.01;x+=.05)p+=`${P.X(x).toFixed(1)},${Math.max(-60,Math.min(P.H+60,P.Y(c.a*(x-c.h)**2+c.k))).toFixed(1)} `;s+=`<polyline points="${p}" fill="none" style="stroke:${c.col}" stroke-width="4" ${c.dash?'stroke-dasharray="8 7"':''}/>`});
+  (o.pts||[]).forEach(q=>s+=`<circle cx="${P.X(q[0])}" cy="${P.Y(q[1])}" r="7" style="fill:${q[3]||'var(--tomato)'};stroke:var(--surface)" stroke-width="2"/>${lbl(P.X(q[0])+(q[4]||0),P.Y(q[1])+(q[5]??-14),q[2],'var(--ink)',15)}`);
+  if(o.hl!=null)s+=`<line x1="0" x2="${P.W}" y1="${P.Y(o.hl)}" y2="${P.Y(o.hl)}" style="stroke:var(--tomato)" stroke-width="2.5" stroke-dasharray="6 6"/>`;
+  return `<svg viewBox="0 0 ${P.W} ${P.H}" role="img" aria-label="${o.alt||'Graph'}">${s}</svg>`}
+
+/* ---------- lab part 1: complete the square ----------
+   Also used inside the Algebra Disc Board: o.fix = [a, n, c] for a(x² + 2nx) + c, o.disc = 'p' | 'd', o.on(stage 2 to 4) */
+function qBuild(el,o={}){const st={a:1,n:3,c:4,k:0,disc:o.disc||'p'},on=o.on;if(o.fix)[st.a,st.n,st.c]=o.fix;
+  const stp=(k,l)=>`<div class="stp"><span>${l}</span><button data-k="${k}" data-d="-1" aria-label="${l}: less">${M}</button><output data-o="${k}"></output><button data-k="${k}" data-d="1" aria-label="${l}: more">+</button></div>`;
+  el.innerHTML=`<div class="two"><div class="fig"><p class="eq" id="qbE" style="margin:0 0 8px"></p><svg id="qbS" viewBox="0 0 560 430" role="img" aria-label="Algebra plates making a square"></svg></div>
+   <div class="ctl"><p class="say" id="qbT" aria-live="polite"></p><div class="row"><button class="btn" id="qbB">Previous step</button><button class="btn primary" id="qbN">Next step</button></div>
+   ${o.fix?'':`<div class="seg" id="qbD"><button data-v="p">Plates</button><button data-v="d">Discs</button></div>
+   ${stp('a','x² pieces')}${stp('b','x pieces')}${stp('c','Number')}`}<p style="margin:0;color:var(--muted);font-size:.93rem">Red pieces are negative. A +1 and a ${M}1 cancel to make 0.</p></div></div>`;
+  const svg=$('#qbS',el),o1=!!o.fix;
+  function draw(){const{a,n,c,k}=st,m=Math.abs(n),sg=Math.sign(n),N=n*n,S=a===1?5:6,steps=[],K=c-a*N,A=a===1?'':a,disc=st.disc==='d';
+    const ex=P2(a,2*a*n,c),ib=`x² ${n<0?M:'+'} ${2*m}x`;
+    steps.push(`This is <b>${ex}</b>: ${a} x² piece${a>1?'s':''}, ${2*a*m} ${n<0?'<b>negative</b> ':''}x pieces and the number ${num(c)}.${a>1?' They do not make one square yet.':''}`);
+    if(a>1)steps.push(`Share the x² and x pieces into <b>${a} equal groups</b>. Each group is ${ib}. That is what "take out ${a}" means: ${a}(${ib}) ${c?qT(c):''}`);
+    steps.push(`Cut the x pieces <b>in half</b>: ${m} on the right side, ${m} at the bottom. ${a>1?'Each group is':'It is'} almost a square. Only the corner is missing.`);
+    steps.push(`The corner needs ${m} × ${m} = <b>${N}</b> ones.${n<0?` They are <b>positive</b>, because (${M}1) × (${M}1) = +1.`:''} ${a>1?`Each group needs its own ${N}.`:''}`);
+    steps.push(`We cannot just add ${a*N}: that would change the expression. So add <b>${a>1?`${a} × ${N} = `:''}${a*N}</b> and take away <b>${a*N}</b>. Together they are worth 0.`);
+    steps.push(`${a>1?`We now have ${a} perfect squares`:'Now we have a perfect square'} with side x ${qT(n)}. Outside, ${c?`${num(c)} ${M} ${a*N}`:`${M}${a*N}`} leaves <b>${num(K)}</b>.<br><b>${ex} = ${qV(a,-n,K)}</b>`);
+    const last=steps.length-1;st.k=Math.min(k,last);const at=st.k,off=a>1?1:0,half=at>=1+off,corner=at>=2+off,filled=at>=3+off,done=at>=4+off,grouped=a===1||at>=1;
+    let o='';const X0=[0,140,112,84][a],full=[0,262,240,156][a],u=disc?Math.min([0,46,44,38][a],full/(m+1)):Math.min([0,40,34,24][a],(full-X0)/m),X=disc?u:X0,gw=X+m*u,gap=a===1?0:a===2?28:20,x0=(560-a*gw-(a-1)*gap)/2,y0=52;
+    const D={disc,nolab:!disc&&u<16};
+    if(!half){ /* pieces laid in rows */
+      for(let g=0;g<a;g++){const w=(X+2*m*(disc?u:u*.9)+8),gx=grouped?(560-(a*w+(a-1)*14))/2+g*(w+14):0;
+        if(grouped){const f=Math.min(1,(552-(a-1)*14)/(a*w)),W=w*f,bx=(560-(a*W+(a-1)*14))/2+g*(W+14);o+=`<g transform="translate(${bx},${y0}) scale(${f})">${qPiece('x2',1,0,0,X,X,D)}${Array.from({length:2*m},(_,i)=>qPiece('x',sg,X+8+i*(disc?u:u*.9),0,disc?u:u*.9,X,D)).join('')}</g>`}}
+      if(!grouped){const pw=disc?u:Math.min(u,520/(2*a*m));for(let g=0;g<a;g++)o+=qPiece('x2',1,20+g*(X+6),y0,X,X,D);for(let i=0;i<2*a*m;i++)o+=qPiece('x',sg,20+i*pw,y0+X+12,pw,Math.min(X,110),{...D,fs:Math.min(16,pw*.6)})}}
+    else for(let g=0;g<a;g++){const gx=x0+g*(gw+gap);o+=qPiece('x2',1,gx,y0,X,X,D);
+      for(let i=0;i<m;i++)o+=qPiece('x',sg,gx+X+i*u,y0,u,X,D)+qPiece('x',sg,gx,y0+X+i*u,X,u,D);
+      if(corner&&!filled)o+=`<rect x="${gx+X}" y="${y0+X}" width="${m*u}" height="${m*u}" fill="none" style="stroke:var(--violet)" stroke-width="3" stroke-dasharray="7 6"/>${lbl(gx+X+m*u/2,y0+X+m*u/2+7,m*u<40?N:`${m} × ${m}`,'var(--violet)',m*u<40?14:19)}`;
+      if(filled)for(let i=0;i<m;i++)for(let j=0;j<m;j++)o+=qPiece('o',1,gx+X+i*u,y0+X+j*u,u,u,{...D,new:!done});
+      if(corner){o+=lbl(gx+X/2,y0-10,'x','var(--ink)',17)+lbl(gx+X+m*u/2,y0-10,num(n),'var(--ink)',17);if(g===0)o+=lbl(gx-14,y0+X/2+6,'x','var(--ink)',17)+lbl(gx-14,y0+X+m*u/2+6,num(n),'var(--ink)',17)}}
+    /* the number, kept outside */
+    const pos=Math.max(0,c),neg=Math.max(0,-c)+(filled?a*N:0),r=11,yy=done?372:338,can=done?Math.min(pos,neg):0;let list=[];for(let i=0;i<pos;i++)list.push([1,i<can]);for(let i=0;i<neg;i++)list.push([-1,i<can]);
+    if(done)list=list.filter(z=>!z[1]);const per=22;o+=`<text x="12" y="341" class="tk" style="font-size:15px">${filled?'Outside the square'+(a>1?'s':''):'The number'}: ${done?num(K):filled?`${c?num(c)+' ':''}${M} ${a*N}`:num(c)}</text>`;
+    list.forEach(([s],i)=>{const cx=20+(i%per)*25,cy=364+Math.floor(i/per)*25;o+=qPiece('o',s,cx-r,cy-r,2*r,2*r,{disc:true,new:filled&&!done&&s<0&&i>=pos+Math.max(0,-c),fs:11})});
+    if(!list.length)o+=`<text x="20" y="368" class="tk" style="font-size:15px">nothing left</text>`;
+    svg.innerHTML=o;$('#qbT',el).innerHTML=`<span style="color:var(--muted);font-size:.9rem">Step ${at+1} of ${last+1}</span><br>${steps[at]}`;
+    $('#qbE',el).innerHTML=`${ex}${done?` = ${qV(a,-n,K)}`:''}`;$('#qbB',el).disabled=at===0;$('#qbN',el).disabled=at===last;
+    if(on)on(done?4:corner?3:2);if(o1)return;$('[data-o=a]',el).textContent=a;$('[data-o=b]',el).textContent=num(2*a*n);$('[data-o=c]',el).textContent=num(c)}
+  $$('.stp button',el).forEach(b=>b.onclick=()=>{const d=+b.dataset.d,k=b.dataset.k;
+    if(k==='a')st.a=Math.max(1,Math.min(3,st.a+d));else if(k==='b'){st.n+=d;if(!st.n)st.n+=d}else st.c=Math.max(-10,Math.min(10,st.c+d));
+    const lim=st.a===3?3:4;st.n=Math.max(-lim,Math.min(lim,st.n));st.k=0;draw()});
+  if(!o1)seg(el,'#qbD',st,'disc',draw);$('#qbN',el).onclick=()=>{st.k++;draw()};$('#qbB',el).onclick=()=>{st.k--;draw()};draw();return{disc(v){st.disc=v;draw()}}}
+
+/* ---------- lab part 2: move the curve ---------- */
+function qMove(el){const st={a:1,h:3,k:2,p:5};const P=plane({x0:-7,x1:9,y0:-10,y1:12,W:520,H:500});
+  el.innerHTML=`<div class="two"><div class="fig"><svg id="qmS" viewBox="0 0 520 500" role="img" aria-label="Curve with a turning point you can drag"></svg></div>
+   <div class="ctl"><p class="say">Drag the <b style="color:var(--tomato)">red dot</b> to move the curve. Drag the <b style="color:var(--violet)">purple dot</b> along it.</p>${sl('a','a',-3,3,1,st.a)}<div class="read" id="qmR"></div></div></div>`;
+  const svg=$('#qmS',el);
+  $('input[data-k=a]',el).addEventListener('input',e=>{if(+e.target.value===0)e.target.value=st.a>0?-1:1},true);
+  function draw(){const{a,h,k}=st,f=x=>a*(x-h)**2+k,p=st.p,c=a*h*h+k;let pts='';for(let x=-7;x<=9.01;x+=.05)pts+=`${P.X(x).toFixed(1)},${Math.max(-90,Math.min(590,P.Y(f(x)))).toFixed(1)} `;
+    let o=P.grid(1,2,1,2)+`<line x1="${P.X(h)}" x2="${P.X(h)}" y1="0" y2="500" style="stroke:var(--sun)" stroke-width="2.5" stroke-dasharray="7 6"/><line x1="0" x2="520" y1="${P.Y(k)}" y2="${P.Y(k)}" style="stroke:var(--tomato)" stroke-width="2" stroke-dasharray="5 6"/><polyline points="${pts}" fill="none" style="stroke:var(--teal)" stroke-width="4.5"/>`;
+    const fy=Math.max(-10,Math.min(12,f(p)));if(Math.abs(p-h)>.01)o+=`<line x1="${P.X(p)}" x2="${P.X(p)}" y1="${P.Y(k)}" y2="${P.Y(fy)}" style="stroke:var(--violet)" stroke-width="5" opacity=".55"/>`;
+    const tl=`(${num(h)}, ${num(k)})`,tx=Math.max(40,Math.min(480,P.X(h)));
+    o+=`<circle cx="${P.X(p)}" cy="${P.Y(fy)}" r="10" style="fill:var(--violet);stroke:var(--surface)" stroke-width="3"/><circle class="hit" data-drag="p" cx="${P.X(p)}" cy="${P.Y(fy)}" r="26" fill="transparent"/><circle cx="${P.X(h)}" cy="${P.Y(k)}" r="11" style="fill:var(--tomato);stroke:var(--surface)" stroke-width="3"/><circle class="hit" data-drag="v" cx="${P.X(h)}" cy="${P.Y(k)}" r="24" fill="transparent"/>${lbl(tx,P.Y(k)+(a>0?32:-20),tl,'var(--tomato)',18)}`;
+    svg.innerHTML=o;const w=a*k<0?2:k===0?3:k>0?0:1,mn=a>0?'minimum':'maximum';
+    $('#qmR',el).innerHTML=`<p class="eq">y = ${qV(a,h,k)}</p><p style="color:var(--muted)">Expanded: y = ${P2(a,-2*a*h,c)}</p>
+     <p>At the purple dot, x = ${num(p,1)}: the square ${qB(h)}² is <b style="color:var(--violet)">${num((p-h)**2)}</b>${Math.abs(p-h)<.01?'. It is <b>0</b> here, and only here.':'. It is never negative.'}</p>
+     <p>So y is never ${a>0?'less':'more'} than ${num(k)}. The <b>${mn} value</b> is ${num(k)} (one number, a height). The <b>${mn} point</b> is ${tl} (a place).</p>
+     <p>y-intercept: ${num(c)}${c!==k?` (not the ${mn})`:''}.</p><p><b>${['Completely above the x-axis.','Completely below the x-axis.','It crosses the x-axis twice.','It just touches the x-axis.'][w]}</b> ${w===0?'The lowest point is above 0.':w===1?'The highest point is below 0.':''}</p>`}
+  dragger(svg,(k,q)=>{const x=P.ix(q.x),y=P.iy(q.y);if(k==='v'){const d=st.p-st.h;st.h=Math.max(-5,Math.min(7,Math.round(x)));st.k=Math.max(-8,Math.min(10,Math.round(y)));st.p=Math.max(-7,Math.min(9,st.h+d))}else st.p=Math.max(-7,Math.min(9,Math.abs(x-st.h)<.3?st.h:Math.round(x*10)/10));draw()});
+  sliders(el,st,()=>{if(!st.a)st.a=1;draw();$('b[data-k=a]',el).textContent=num(st.a)});draw()}
+
+/* ---------- lab part 3: spot the slip ---------- */
+const QT='var(--teal)',QV='var(--violet)';
+const QSLIP=[
+ {s:'y = (x − 3)² + 2 turns at (−3, 2).',ok:0,w:'The curve turns where the bracket is <b>0</b>. At x = −3 the bracket is −6. At x = <b>3</b> it is 0. So it turns at <b>(3, 2)</b>.',f:()=>qPlot([{a:1,h:3,k:2,col:QT},{a:1,h:-3,k:2,col:'var(--bad)',dash:1}],{x0:-7,x1:8,y0:-2,y1:12,pts:[[3,2,'(3, 2)',0,0,24],[-3,2,'not here','var(--bad)',0,24]]})},
+ {s:'The minimum value of y = (x − 3)² + 2 is (3, 2).',ok:0,w:'(3, 2) is a <b>point</b>, a place on the graph. A <b>value</b> is one number: how low y goes. The minimum value is <b>2</b>, and it happens when x = 3.',f:()=>qPlot([{a:1,h:3,k:2,col:QT}],{y0:-2,hl:2,pts:[[3,2,'point (3, 2)',0,62,-10]]})},
+ {s:'To <b>solve</b> 2x² − 8x + 6 = 0, I can divide both sides by 2 and solve x² − 4x + 3 = 0.',ok:1,w:'This is allowed. Both sides are divided by 2, and 0 ÷ 2 is still 0. Both curves cross the x-axis at the <b>same places</b>, x = 1 and x = 3. But look at the next card before you use this on a graph!',f:()=>qPlot([{a:2,h:2,k:-2,col:QT},{a:1,h:2,k:-1,col:QV,dash:1}],{x0:-2,x1:6,y0:-4,y1:8,pts:[[1,0,'1',QT,-14,-10],[3,0,'3',QT,14,-10]]})},
+ {s:'So y = 2x² − 8x + 6 has the same minimum value as y = x² − 4x + 3.',ok:0,w:'Now y is a <b>height</b>, not 0. Dividing by 2 <b>halves every height</b>. The lowest point moves from <b>−2</b> up to −1. Only heights of 0 stay the same. So for a graph, keep the 2: y = <b>2</b>(x² − 4x) + 6 = <b>2</b>(x − 2)² − 2.',f:()=>qPlot([{a:2,h:2,k:-2,col:QT},{a:1,h:2,k:-1,col:QV,dash:1}],{x0:-2,x1:6,y0:-4,y1:8,pts:[[2,-2,'−2',QT,0,24],[2,-1,'−1',QV,0,-12]]})},
+ {s:'The greatest value of y = 5 + 4x − x² is 5.',ok:0,w:'5 is only the height at x = 0. The curve keeps climbing after that. y = −(x − 2)² + 9, so the greatest value is <b>9</b>, when x = 2.',f:()=>qPlot([{a:-1,h:2,k:9,col:QT}],{x0:-3,x1:7,y0:-4,y1:12,pts:[[0,5,'5',QV,-16,4],[2,9,'9',0,0,-14]]})},
+ {s:'(x − 3)² is always positive.',ok:0,w:'Nearly! It is never <b>negative</b>, but it is <b>0</b> when x = 3. We write (x − 3)² <b>≥ 0</b>. That one place is exactly where the curve turns, so it matters.',f:()=>qPlot([{a:1,h:3,k:0,col:QT}],{y0:-3,pts:[[3,0,'0 here',0,0,26]]})},
+ {s:'In x² − 6x, half of −6 is −3, and (−3)² = −9.',ok:0,w:'(−3) × (−3) = <b>+9</b>. In the discs, red times red gives yellow. (Your calculator shows −9 if you type −3² without brackets.)',f:()=>{let o='';const u=46;o+=qPiece('x2',1,150,20,120,120);for(let i=0;i<3;i++)o+=qPiece('x',-1,270+i*u/1.4,20,u/1.4,120)+qPiece('x',-1,150,140+i*u/1.4,120,u/1.4);for(let i=0;i<3;i++)for(let j=0;j<3;j++)o+=qPiece('o',1,270+i*u/1.4,140+j*u/1.4,u/1.4,u/1.4);return `<svg viewBox="0 0 440 270" role="img" aria-label="Nine positive ones fill the corner">${o}${lbl(318,262,'9 positive ones','var(--ink)',15)}</svg>`}},
+ {s:'y = x² − 6x + 5 has a > 0 and a positive y-intercept, so it is completely above the x-axis.',ok:0,w:'The y-intercept is only <b>one</b> point. Check the <b>lowest</b> point: y = (x − 3)² − 4, so it goes down to −4 and crosses the x-axis at 1 and 5.',f:()=>qPlot([{a:1,h:3,k:-4,col:QT}],{x0:-2,x1:8,pts:[[0,5,'5',QV,-14,4],[3,-4,'(3, −4)',0,0,24]]})},
+ {s:'x² + 4x + 1 does not factorise, so y = x² + 4x + 1 never meets the x-axis.',ok:0,w:'It has no <b>whole-number</b> factors, but the curve can still cross. y = (x + 2)² − 3, and its lowest point is below 0. It crosses at x = −2 + √3 and x = −2 − √3.',f:()=>qPlot([{a:1,h:-2,k:-3,col:QT}],{x0:-7,x1:3,y0:-5,y1:9,pts:[[-2,-3,'(−2, −3)',0,0,24]]})}];
+function qSlips(el){const st={i:0,got:{}};function draw(pickd){const q=QSLIP[st.i],n=QSLIP.length,a=st.got[st.i];
+  el.innerHTML=`<p class="qn" style="margin:0 0 8px;color:var(--muted);font-weight:800">Card ${st.i+1} of ${n}</p><p class="qt" style="font:600 1.3rem/1.4 var(--display);margin:0 0 14px">“${q.s}”</p>
+   ${a===undefined?`<div class="row"><button class="btn" data-a="1">✓ That is right</button><button class="btn" data-a="0">✗ There is a slip</button></div>`
+   :`<div class="two"><div class="fig">${q.f()}</div><div class="ctl"><div class="fb ${a===q.ok?'':'no'}"><p class="fbt">${a===q.ok?'You got it.':'Look again.'} ${q.ok?'This one is right.':'There is a slip.'}</p><p>${q.w}</p></div></div></div>`}
+   <div class="row" style="margin-top:14px"><button class="btn" id="qsB" ${st.i?'':'disabled'}>Back</button><button class="btn ${a===undefined?'':'primary'}" id="qsN">${st.i<n-1?'Next card':'Start again'}</button></div>`;
+  $$('[data-a]',el).forEach(b=>b.onclick=()=>{st.got[st.i]=+b.dataset.a;draw()});$('#qsB',el).onclick=()=>{st.i--;draw()};$('#qsN',el).onclick=()=>{if(st.i<n-1)st.i++;else{st.i=0;st.got={}}draw()}}
+  draw()}
+
+A.push({id:'quadratics',lvl:'am',code:'Quadratic functions',g:'x²',c:'var(--violet)',title:'Quadratics Lab',
+  blurb:'Complete the square with algebra discs, move the curve, and catch the common mistakes.',
+  watch:['The minimum <b>value</b> is one number. The minimum <b>point</b> has two: (x, y).','y = (x − 3)² + 2 turns at x = 3, not −3. The bracket must be 0.','You may divide by the common factor when you <b>solve</b> an equation = 0. For a graph or a minimum value, keep it in front.','Whatever you add to complete the square, take it away again. If a is outside the bracket, multiply by a.'],
+  explore(el){const st={t:'b'};el.innerHTML=`<div class="seg" id="qtabs" style="margin-bottom:14px"><button data-v="b">1 Complete the square</button><button data-v="m">2 Move the curve</button><button data-v="s">3 Spot the slip</button></div><div id="qpart"></div><p style="margin:14px 0 0"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="index.html#am-drone">🛸 Ready? Play Drone Dive</a></p>`;
+    const go=()=>({b:qBuild,m:qMove,s:qSlips})[st.t]($('#qpart',el));seg(el,'#qtabs',st,'t',go);go()},
+  gen(i){let h;do{h=ri(-5,5)}while(!h);const n=h*h,s=t=>t<0?`${M} ${num(-t)}`:`+ ${num(t)}`;
+    if(i===0){const k=pick([-6,-4,2,5,7]);return{prompt:`Where does y = ${qV(1,h,k)} turn?`,choices:[{t:`(${num(h)}, ${num(k)})`,ok:true},{t:`(${num(-h)}, ${num(k)})`,why:`At x = ${num(-h)} the bracket is ${num(-2*h)}, not 0.`},{t:`(${num(k)}, ${num(h)})`,why:'x and y are swapped. x comes from the bracket.'},{t:`(${num(h)}, ${num(-k)})`,why:`When the square is 0, what is left is ${num(k)}.`}],explain:`${qB(h)} = 0 when x = ${num(h)}, and then y = ${num(k)}.`}}
+    if(i===1)return{prompt:`Which number completes the square for x² ${s(-2*h)}x?`,choices:[{t:num(n),ok:true},{t:num(-n),why:`${br(-h)}² = +${n}. A square is never negative.`},{t:num(4*n),why:`That is ${num(-2*h)} squared. Halve it first.`},{t:num(-h===n?n+2:-h),why:'That is only the half. Now square it.'}],explain:`Half of ${num(-2*h)} is ${num(-h)}, and ${br(-h)}² = ${n}.`};
+    if(i===2){let k;do{k=ri(-9,9)}while(!k||!(k+n)||Math.abs(k)===n);const c=k+n;return{prompt:`Complete the square: y = ${P2(1,-2*h,c)}`,choices:[{t:`y = ${qV(1,h,k)}`,ok:true},{t:`y = ${qV(1,h,c)}`,why:`${n} was added to make the square, but never taken away.`},{t:`y = ${qV(1,h,c+n)}`,why:`Take ${n} away. Do not add it again.`},{t:`y = ${qV(1,-h,k)}`,why:`Expand it: the x term would be ${num(2*h)}x.`}],explain:`y = (x² ${s(-2*h)}x + ${n}) ${M} ${n} ${s(c)} = ${qV(1,h,k)}.`}}
+    if(i===3){const a=pick([2,3]),k=pick([-5,-4,4,7]);h=pick([-3,-2,-1,1,2,3]);const m=h*h,c=k+a*m;if(!c)return this.gen(i);return{prompt:`Find the minimum value of y = ${P2(a,-2*a*h,c)}.`,choices:[{t:num(k),ok:true},{t:num(c-m===k?c+1:c-m),why:`The ${M}${m} is inside the bracket, so it is multiplied by ${a}.`},{t:`(${num(h)}, ${num(k)})`,why:'That is the point. The value is one number.'},{t:num(c),why:`${num(c)} is the height at x = 0, not at the turn.`}],explain:`y = ${a}[${qB(h)}² ${M} ${m}] ${s(c)} = ${qV(a,h,k)}. The minimum value is ${num(k)}.`}}
+    if(i===4){const a=pick([2,3,4]);return{prompt:`A friend divides y = ${P2(a,-4*a,3*a)} by ${a} and works with y = x² ${M} 4x + 3. What stays the same?`,choices:[{t:'The x-intercepts',ok:true},{t:'The minimum value',why:`Every height is divided by ${a}, so the minimum changes from ${num(-a)} to ${M}1.`},{t:'The y-intercept',why:`It changes from ${3*a} to 3.`},{t:'Everything',why:`Only heights of 0 stay the same, because 0 ÷ ${a} = 0.`}],explain:`Both cross the x-axis at x = 1 and x = 3. The line of symmetry stays too. All other heights change, so keep the ${a} for a graph.`}}
+    const k=pick([2,3,5]),a=pick([1,-1]),K=a*k;return{prompt:`Which reason shows that y = ${P2(a,-2*a*h,a*n+K)} is completely ${a>0?'above':'below'} the x-axis?`,choices:[{t:`y = ${qV(a,h,K)}, so its ${a>0?'minimum':'maximum'} value is ${num(K)}`,ok:true},{t:`a and the y-intercept are both ${a>0?'positive':'negative'}`,why:`Not enough: y = ${a>0?'x² − 6x + 5':'−x² + 6x − 5'} has that too, and it crosses at 1 and 5.`},{t:'It cannot be factorised',why:'x² + 4x + 1 cannot be factorised with whole numbers, but it still crosses.'}],explain:`${a>0?'The lowest point is above':'The highest point is below'} 0, so the curve can never reach the x-axis.`}}});
+
+/* ================= ALGEBRA DISC BOARD (for teachers) ================= */
+const abT=(p,q)=>q?`(${poly([p,q],['x',''])})`:poly([p],['x']);
+const abTxt=f=>f.p===f.r&&f.q===f.s?`${abT(f.p,f.q)}²`:f.q&&!f.s?`${abT(f.r,f.s)}${abT(f.p,f.q)}`:`${abT(f.p,f.q)}${abT(f.r,f.s)}`;
+/* (3x − 6)(x − 2) is a true rectangle, but not fully factorised: say so */
+const abFull=f=>{const g=gcd(f.p,f.q)*gcd(f.r,f.s);if(g<2||(!f.q&&f.p*f.r===1))return'';const a=gcd(f.p,f.q),b=gcd(f.r,f.s),h={p:f.p/a,q:f.q/a,r:f.r/b,s:f.s/b};return` One side still has a common factor, so the full answer is <b>${g}${abTxt(h)}</b>.`};
+/* cells of the finished rectangle: columns = (px + q), rows = (rx + s). U = unit side, X = x side */
+function abCells(f,X,U,disc){const cols=[],rows=[];for(let i=0;i<f.p;i++)cols.push(['x',1]);for(let i=0;i<Math.abs(f.q);i++)cols.push(['o',Math.sign(f.q)]);for(let i=0;i<f.r;i++)rows.push(['x',1]);for(let i=0;i<Math.abs(f.s);i++)rows.push(['o',Math.sign(f.s)]);
+  const sz=t=>disc?X:t==='x'?X:U,out=[];let y=0;rows.forEach(r=>{let x=0;cols.forEach(c=>{const t=r[0]==='x'&&c[0]==='x'?'x2':r[0]==='x'||c[0]==='x'?'x':'o';out.push({t,s:r[1]*c[1],x,y,w:sz(c[0]),h:sz(r[0])});x+=sz(c[0])});y+=sz(r[0])});
+  return{out,W:cols.reduce((z,c)=>z+sz(c[0]),0),H:y,cols,rows,sz}}
+function abFrame(f,x0,y0,X,U,disc,side=26){const c=abCells(f,X,U,disc);let o=`<path d="M${x0-side-12} ${y0-5}H${x0+c.W+4}M${x0-5} ${y0-side-12}V${y0+c.H+4}" style="stroke:var(--ink)" stroke-width="3"/>`,x=x0,y=y0;
+  c.cols.forEach(q=>{const w=c.sz(q[0]);o+=disc?qPiece(q[0],q[1],x+(w-side)/2,y0-side-8,side,side,{disc}):qPiece(q[0],q[1],x,y0-side-8,w,side-4,{fs:q[0]==='x'?17:Math.min(13,w*.5)});x+=w});
+  c.rows.forEach(q=>{const h=c.sz(q[0]);o+=disc?qPiece(q[0],q[1],x0-side-8,y+(h-side)/2,side,side,{disc}):qPiece(q[0],q[1],x0-side-8,y,side-4,h,{fs:q[0]==='x'?17:Math.min(13,h*.5)});y+=h});return o}
+function abFig(f,disc){const X=disc?34:72,U=disc?34:26,c=abCells(f,X,U,disc);return `<svg viewBox="0 0 ${c.W+20} ${c.H+20}" style="width:min(100%,${Math.round((c.W+20)*1.15)}px)" role="img" aria-label="Algebra ${disc?'discs':'plates'} in a rectangle">${c.out.map(q=>qPiece(q.t,q.s,q.x+10,q.y+10,q.w,q.h,{disc})).join('')}</svg>`}
+const ABEX=[['Start here',[[1,5,6],[1,6,9],[1,7,10]]],['Red x pieces',[[1,-5,6],[1,-7,12]]],['Needs zero pairs',[[1,1,-6],[1,-2,-8],[1,0,-9]]],['More than one x²',[[2,7,3],[3,8,4],[2,-1,-3]]],['No full rectangle',[[1,4,1],[1,3,5]]]];
+const ABSQ=[['Start here',[[1,6,4],[1,4,1],[1,8,10]]],['Red x pieces',[[1,-6,5],[1,-4,-3]]],['More than one x²',[[2,8,3],[2,-4,7],[3,12,5]]]];
+/* the x pieces must share equally between the squares and then cut in half */
+const abCan=(a,b)=>!!b&&b%(2*a)===0;
+/* (ax + q)(x + s) for a = 1, 2 or 3: a is prime or 1, so one side always starts with a single x */
+const abSolve=(a,b,c)=>{const L=[];for(let s=-12;s<=12;s++){const q=b-a*s;if(q*s===c&&(q||s)&&!(c===0&&s))L.push({p:a,q,r:1,s})}return L.sort((u,v)=>Math.abs(u.q)-Math.abs(v.q))};
+/* The board has fixed places. The x² pieces sit in the corner of the frame. An x piece can only go on the right side or along the bottom.
+   A 1 can only go in the corner that the x pieces make. So nothing can sit crooked, and every gap means something. */
+function abBoard(el){let id=0;const nar=innerWidth<700,W=nar?520:1000,H=nar?800:560,TW=nar?0:330,OX=nar?58:TW+76,OY=60,BH=nar?520:H,AW=W-OX-10,AH=BH-OY-10,TA=nar?500:TW-24,TY=nar?572:52;
+  const st={g:'f',a:1,b:5,c:6,m:'p',go:false,sq:null,from:false,P:[],zp:0,ans:false};let U=40,X=136,note='';
+  const pos=v=>v>0?v:0,one=n=>n===1?'':'s',side=['right side','bottom'];
+  el.innerHTML=`<style>.abW{display:grid;gap:14px;scroll-margin-top:16px}.abW:fullscreen{background:var(--bg);padding:16px 3vw;overflow:auto;align-content:start}.abW:fullscreen #abS{max-height:calc(100vh - 295px)}.abW:fullscreen #qbS{max-height:calc(100vh - 260px)}
+  .abst{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0;padding:0;font:800 14px var(--body);color:var(--muted)}.abst li{display:flex;gap:7px;align-items:center}.abst i{font-style:normal;width:24px;height:24px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:13px}.abst .on{color:var(--ink)}.abst .on i{background:var(--violet);border-color:var(--violet);color:var(--surface)}.abst .ok{color:var(--good)}
+  .abm{margin:0;font:600 1.2rem/1.4 var(--body);min-height:2.8em}.abm b{font-weight:800}.abe{font:700 clamp(1.7rem,4vw,2.4rem)/1.1 var(--display);margin:0}
+  .abW{user-select:none;-webkit-user-select:none}.abW input{user-select:text;-webkit-user-select:text}#abS{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}.abp{cursor:grab;transition:transform .4s cubic-bezier(.3,.8,.3,1)}.abp.fix{cursor:default}.abp.drag{transition:none;cursor:grabbing}.abs{cursor:pointer}
+  .abA{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px 34px;align-items:start}.abA .l{display:grid;gap:12px}.abn{display:grid;grid-template-columns:52px 48px minmax(0,1fr) 48px;gap:10px;align-items:center}.abn svg{width:52px;height:52px}.abn input{width:100%;font:700 1.3rem var(--display);text-align:center;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}.abn .btn{font-size:1.4rem;padding:0;min-height:48px}
+  .abA select{font:700 1rem var(--body);width:100%;min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 10px}.abA #abV{display:block;width:100%;height:auto}.abgo{font-size:1.1rem;min-height:52px}.abz{display:inline-flex;gap:8px;align-items:center;font-weight:800}.abz .btn{width:44px;padding:0;font-size:1.3rem}.abz output{min-width:1.2em;text-align:center}
+  @media(max-width:700px){.abA{grid-template-columns:minmax(0,1fr)}}@media (prefers-reduced-motion:reduce){.abp{transition:none}}</style>
+  <div class="abW" id="abW"><ol class="abst" id="abK"></ol>
+   <div id="abOne" class="abA"><div class="l"><p class="abm" style="min-height:0" id="abGl">What do you want to do?</p><div class="seg" id="abG" role="group" aria-labelledby="abGl"><button data-v="f">Factorise</button><button data-v="s">Complete the square</button></div>
+     ${[['a','x2','x²'],['b','x','x'],['c','o','1']].map(([k,t,l])=>`<div class="abn"><svg viewBox="0 0 52 52" aria-hidden="true" data-i="${k}"></svg><button class="btn" data-s="${k},-1" aria-label="One ${l} piece less">${M}</button><input data-c="${k}" id="ab-${k}" autocomplete="off" aria-label="Number of ${l} pieces"><button class="btn" data-s="${k},1" aria-label="One ${l} piece more">+</button></div>`).join('')}
+     <select id="abEx" aria-label="Choose an example"></select><p id="abNo" aria-live="polite" style="margin:0;font-weight:700" hidden></p>
+     <button class="btn primary abgo" id="abGo">Build the rectangle</button></div>
+    <div><p class="abe" id="abE"></p><svg id="abV" viewBox="0 0 560 360" role="img" aria-label="The pieces you chose"></svg></div></div>
+   <div id="abTwo" hidden style="display:grid;gap:12px"><div><button class="btn" id="abB">← Choose another expression</button></div><p class="abm" id="abT" aria-live="polite"></p>
+    <svg id="abS" viewBox="0 0 ${W} ${H}" role="application" aria-label="Board with algebra pieces"><g id="abF"></g><g id="abP"></g><g id="abH" style="pointer-events:none"></g></svg>
+    <div class="row"><button class="btn primary" id="abN">Show me the next step</button><span class="abz" id="abZ"><button class="btn" data-z="-1" aria-label="Take away a zero pair">${M}</button><span>Zero pairs (x and ${M}x): <output id="abZn">0</output></span><button class="btn" data-z="1" aria-label="Add a zero pair">+</button></span><button class="btn" id="abR">Take all pieces back</button></div></div>
+   <div id="abThree" hidden style="display:none;gap:12px"><div><button class="btn" id="abQ"></button></div><div id="abSq"></div></div>
+   <div class="row between"><div class="seg" id="abM"><button data-v="p">Plates</button><button data-v="d">Discs</button></div><button class="btn" id="abFs">⛶ Big screen</button></div></div>`;
+  const q=s=>$(s,el),svg=q('#abS'),gP=q('#abP'),gF=q('#abF'),disc=()=>st.m==='d',at=w=>st.P.filter(p=>p.at===w),nm=()=>disc()?'disc':'piece';
+  const ex=()=>P2(st.a,st.b,st.c);
+  /* sizes: big enough to see, but all the x pieces still fit on one side */
+  function sizes(){const n=Math.abs(st.b)+st.zp,k=disc()?1:3.4;U=Math.floor(Math.min(disc()?(nar?60:72):(nar?40:46),AW/(st.a*k+n+1),AH/(k+Math.ceil(n/st.a)+1)));X=disc()?U:Math.round(U*k);
+    /* and the tray must hold every piece at once */const nx=Math.abs(st.b)+2*st.zp,no=Math.abs(st.c),rows=m=>Math.ceil(m/Math.max(1,Math.floor((TA+7)/(U+7))));while(U>12&&TY+rows(nx)*(X+7)+9+rows(no)*(U+7)>H-4){U--;X=disc()?U:Math.round(U*k)}}
+  /* what the board holds now */
+  function look(){const r=at('r'),b=at('b'),R=r.length,B=b.length,rows=Math.floor(B/st.a),sr=R?r[0].s:0,sb=B?b[0].s:0,tx=at('t').filter(p=>p.t==='x'),to=at('t').filter(p=>p.t==='o'),slots=R*rows;
+    return{r,b,R,B,rows,part:B%st.a,sr,sb,tx,to,slots,done:!at('t').length&&B%st.a===0&&at('c').length===slots,f:{p:st.a,q:R*sr,r:1,s:rows*sb}}}
+  const free=L=>{const o=[];for(let j=0;j<L.rows;j++)for(let i=0;i<L.R;i++)if(!at('c').some(p=>p.i===i&&p.j===j))o.push([i,j]);return o};
+  /* ones whose place has gone return to the tray */
+  function tidy(){const L=look();at('c').forEach(p=>{if(p.i>=L.R||p.j>=L.rows||p.s!==L.sr*L.sb)p.at='t'})}
+  function place(){const ax=OX+st.a*X;at('q').forEach((p,i)=>Object.assign(p,{x:OX+i*X,y:OY,w:X,h:X}));at('r').forEach((p,i)=>Object.assign(p,{x:ax+i*U,y:OY,w:U,h:X}));
+    at('b').forEach((p,i)=>Object.assign(p,{x:OX+(i%st.a)*X,y:OY+X+Math.floor(i/st.a)*U,w:X,h:U}));at('c').forEach(p=>Object.assign(p,{x:ax+p.i*U,y:OY+X+p.j*U,w:U,h:U}));
+    let x=12,y=TY;const run=(L,w,h)=>{L.forEach(p=>{if(x+w>12.5+TA){x=12;y+=h+7}Object.assign(p,{x,y,w,h});x+=w+7});if(L.length){x=12;y+=h+16}};const t=at('t');run([...t.filter(p=>p.t==='x'&&p.s>0),...t.filter(p=>p.t==='x'&&p.s<0)],U,X);run(t.filter(p=>p.t==='o'),U,U);return y}
+  const slot=(x,y,w,h,k,s,t)=>`<g class="abs" data-k="${k}"><rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="${disc()?w/2:5}" style="fill:${s<0?QC.neg:t==='o'?QC.o:QC.x};fill-opacity:.16;stroke:${s<0?QC.neg:t==='o'?'var(--sun)':'var(--teal)'}" stroke-width="2.5" stroke-dasharray="6 5"/><text x="${x+w/2}" y="${y+h/2+8}" text-anchor="middle" font-size="24" style="fill:var(--ink);font-weight:800">${t==='o'?'':'+'}</text></g>`;
+  /* the sign an x piece would have if it went on this side (0 = nothing can go there) */
+  function nextS(k,L){const has=s=>L.tx.some(p=>p.s===s),mine=k==='r'?L.sr:L.sb,oth=k==='r'?L.sb:L.sr;if(mine)return has(mine)?mine:0;const w=st.c<0&&oth?-oth:st.b<0&&!st.zp?-1:1;return has(w)?w:has(-w)?-w:0}
+  function draw(){sizes();tidy();place();const L=look(),ax=OX+st.a*X,have=new Map([...gP.children].map(g=>[+g.dataset.id,g]));
+    st.P.forEach(p=>{let g=have.get(p.id);if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.dataset.id=p.id;g.setAttribute('class',p.at==='q'?'abp fix':'abp');gP.appendChild(g)}have.delete(p.id);
+      const key=[p.w,p.h,st.m].join();if(g.dataset.k!==key){g.dataset.k=key;g.innerHTML=qPiece(p.t,p.s,0,0,p.w,p.h,{disc:disc(),fs:p.t==='x2'?X*(disc()?.4:.26):U*.46})}g.style.transform=`translate(${p.x}px,${p.y}px)`});have.forEach(g=>g.remove());
+    let o=nar?`<line x1="8" x2="${W-8}" y1="${BH+10}" y2="${BH+10}" style="stroke:var(--line)" stroke-width="2"/>`:`<line x1="${TW}" x2="${TW}" y1="8" y2="${H-8}" style="stroke:var(--line)" stroke-width="2"/>`;
+    o+=`<text x="12" y="${TY-18}" font-size="20" style="fill:var(--muted);font-weight:800">${at('t').length?'Pieces to place':'All pieces are placed'}</text>`;
+    if(L.tx.length){const a=nextS('r',L),b=nextS('b',L);if(a)o+=slot(ax+L.R*U,OY,U,X,'r',a,'x');if(b)o+=slot(OX+(L.B%st.a)*X,OY+X+L.rows*U,X,U,'b',b,'x')}
+    free(L).forEach(([i,j])=>o+=slot(ax+i*U,OY+X+j*U,U,U,'c',L.sr*L.sb,'o'));
+    if(L.done&&st.ans)o+=abFrame(L.f,OX,OY,X,U,disc(),nar?24:28);gF.innerHTML=o;
+    const now=L.done?(st.ans?5:4):L.tx.length||L.part||L.slots!==Math.abs(st.c)||(L.slots&&L.sr*L.sb!==Math.sign(st.c))?2:3;steps(now);
+    q('#abT').innerHTML=(note||hint(L))+why(L);note='';mark(L);q('#abN').textContent=L.done?(st.ans?'Choose another expression':'Show the factors'):'Show me the next step';q('#abB').parentNode.style.display=L.done&&st.ans?'none':'';q('#abR').disabled=!st.zp&&!st.P.some(p=>p.at!=='q'&&p.at!=='t');const zp=st.c<0&&!L.done&&!grid(L);q('#abZ').hidden=!zp;q('#abZ').style.display=zp?'':'none'; /* only while the x pieces are still being shared */ q('#abZn').textContent=st.zp;q('[data-z="-1"]').disabled=!st.zp;q('[data-z="1"]').disabled=st.zp>=6}
+  /* once the corner has the right number of spaces, the board reads like a times table: numbers along the top and the left side.
+     When a side is negative, one corner piece is circled to show why the 1s are red (or why they are yellow when both sides are red). */
+  const grid=L=>!st.ans&&!L.tx.length&&!L.part&&(L.slots>0||L.done)&&L.slots===Math.abs(st.c)&&L.sr*L.sb===Math.sign(st.c),sgn=v=>v<0?`${M}1`:'1';
+  const why=L=>{if(!grid(L)||!st.c||(L.sr>0&&L.sb>0))return'';const v=L.sr*L.sb,c=Math.abs(st.c),w=n=>n<0?`(${M}1)`:'1';
+    return`<br>${v<0?`We need <b>${num(st.c)}</b>, so we use ${c>1?`${c} pieces of`:'one piece of'} <b>${M}1</b>, not 1.`:`Two negatives multiply to make a positive, so these are <b>1</b>, not ${M}1.`} Read it like a times table: ${w(L.sr)} × ${w(L.sb)} = <b>${sgn(v)}</b>.`};
+  function mark(L){if(!grid(L)){q('#abH').innerHTML='';return}const cx=OX+st.a*X,cy=OY+X,hi=!!st.c&&(L.sr<0||L.sb<0),f=Math.min(24,U*.62);
+    const tx=(x,y,t,on)=>(on?`<circle cx="${x}" cy="${y}" r="${Math.max(13,f*.8)}" style="fill:var(--ink)"/>`:'')+`<text x="${x}" y="${y+f*.36}" text-anchor="middle" font-size="${f}" style="fill:var(--${on?'surface':'ink'});font-weight:800">${t}</text>`;let o='';
+    for(let i=0;i<st.a;i++)o+=tx(OX+(i+.5)*X,OY-22,'x');for(let i=0;i<L.R;i++)o+=tx(cx+(i+.5)*U,OY-22,sgn(L.sr),hi&&!i);
+    o+=tx(OX-24,OY+X/2,'x');for(let j=0;j<L.rows;j++)o+=tx(OX-24,cy+(j+.5)*U,sgn(L.sb),hi&&!j);
+    if(hi)o+=disc()?`<circle cx="${cx+U/2}" cy="${cy+U/2}" r="${U/2+1}" fill="none" style="stroke:var(--ink)" stroke-width="5"/>`:`<rect x="${cx-1}" y="${cy-1}" width="${U+2}" height="${U+2}" rx="5" fill="none" style="stroke:var(--ink)" stroke-width="5"/>`;q('#abH').innerHTML=o}
+  function steps(k){q('#abK').innerHTML=(st.g==='s'?['Choose','Halve the x pieces','Fill the corner','Write the answer']:['Choose','Place the x pieces','Fill the corner','Read the sides']).map((t,i)=>`<li class="${i+1===k?'on':i+1<k?'ok':''}"${i+1===k?' aria-current="step"':''}><i>${i+1<k?'✓':i+1}</i>${t}</li>`).join('')}
+  function hint(L){const n=L.tx.length,c=Math.abs(st.c),ones=`${c} one${one(c)}`,ow=st.c<0?'red':'yellow';
+    if(L.done)return st.ans?`<b>${ex()} = ${abTxt(L.f)}</b>. The two sides of the rectangle are the factors.${L.f.q?abFull(L.f):''}`:'It is a full rectangle! What do the numbers along the top add up to? And down the left side?';
+    if(n&&!nextS('r',L)&&!nextS('b',L))return'Each side can only have one colour. Tap a piece to take it back.';
+    if(n&&!L.R&&!L.B)return`Share the x pieces between the <b>right side</b> and the <b>bottom</b>. Drag a piece there, or tap a <b>+</b>.`;
+    if(n)return`Good. ${n} x piece${one(n)} left to place.`;
+    if(L.part)return`The last row at the bottom is not full. Each row there needs ${st.a} x pieces.`;
+    if(!c)return'There are no 1s to fill the corner. Put all the x pieces on one side.';
+    if(st.c<0&&(!L.slots||L.sr===L.sb))return`Our 1s are <b>red</b>, so one side must be green and the other side red. Add a <b>zero pair</b> below. It is worth 0, so nothing changes.`;
+    if(!L.slots)return'The 1s need a corner. Move some x pieces to the other side. Tap a piece to take it back.';
+    if(L.slots!==c)return`The corner has ${L.R} × ${L.rows} = <b>${L.slots}</b> space${one(L.slots)}, but we have <b>${c}</b> one${one(c)}. Tap an x piece to take it back, and share them another way${st.c<0?', or change the zero pairs':''}.`;
+    return`The corner has ${L.R} × ${L.rows} = <b>${L.slots}</b> spaces and we have <b>${ones}</b>. They fit! Fill the corner.`}
+  const toSide=(p,k)=>{p.at='-';st.P=[...st.P.filter(z=>z!==p),p];p.at=k};
+  /* put a piece on a side of the frame. false = it cannot go there, and the note says why */
+  function put(p,k){const L=look();
+    if(p.t==='x'){const o=k==='r'?L.r:L.b;if(o.some(z=>z!==p&&z.s!==p.s)){note='Each side can only have one colour. Try the other side.';return false}toSide(p,k);return true}
+    const F=free(L);if(p.s!==L.sr*L.sb&&L.slots){note=`This corner needs <b>${L.sr*L.sb<0?'red':'yellow'}</b> ones: (${L.sr<0?M:'+'}1) × (${L.sb<0?M:'+'}1) = ${L.sr*L.sb<0?M:'+'}1.`;return false}
+    if(!F.length){note=L.slots?'The corner is full. Share the x pieces another way to make more spaces.':disc()?'A 1 cannot go beside x². That place is x × 1, so it needs an <b>x disc</b>. Place the x discs first.':'A 1 cannot go beside x². That side is <b>x</b> long, and a 1 is too short. Place the x pieces first.';return false}
+    const g=k.length===2?k:null,d=z=>g?Math.hypot(z[0]-g[0],z[1]-g[1]):0,[i,j]=F.sort((u,v)=>d(u)-d(v))[0];toSide(p,'c');p.i=i;p.j=j;return true}
+  function build(){st.P=[];st.ans=false;const add=(t,n,w)=>{for(let i=0;i<Math.abs(n);i++)st.P.push({id:++id,t,s:Math.sign(n),at:w})};add('x2',st.a,'q');add('x',st.b,'t');add('o',st.c,'t');for(let i=0;i<st.zp;i++){add('x',1,'t');add('x',-1,'t')}gP.innerHTML=''}
+  function zero(d){if(d>0){[1,-1].forEach(s=>st.P.push({id:++id,t:'x',s,at:'t'}))}else[1,-1].forEach(s=>{const p=st.P.find(z=>z.t==='x'&&z.s===s&&z.at==='t')||[...st.P].reverse().find(z=>z.t==='x'&&z.s===s);st.P=st.P.filter(z=>z!==p)});st.zp+=d;st.ans=false}
+  /* the next step always starts from what is on the board now */
+  function next(){const L=look();if(L.done){if(st.ans)return stage(false);st.ans=true;return draw()}
+    const S=abSolve(st.a,st.b,st.c);if(!S.length){note=`<b>${ex()}</b> cannot make a full rectangle with whole pieces, so it has no whole-number factors.${abCan(st.a,st.b)?' You can complete the square instead.<br><button class="btn" data-sq style="margin-top:8px">Complete the square</button>':''}`;return draw()}
+    const all=S.flatMap(f=>st.a===1?[f,{...f,q:f.s,s:f.q}]:[f]),cur=L.R*L.sr,f=all.find(z=>L.R&&z.q===cur)||all.find(z=>L.B&&!L.part&&z.s===L.rows*L.sb)||S[0];
+    const bx=st.a*f.s,need=Math.sign(f.q)*Math.sign(bx)<0?Math.min(Math.abs(f.q),Math.abs(bx)):0;
+    if(need!==st.zp){const add=need>st.zp;while(st.zp!==need)zero(add?1:-1);note=add?`Our 1s are red, so one side must be red too. Add <b>${need} zero pair${one(need)}</b> (x and ${M}x). Each pair is worth 0, so ${ex()} does not change.`:`We only need <b>${need} zero pair${one(need)}</b> here.`;return draw()}
+    const fill=(k,n)=>{at(k).forEach(p=>{if(p.s!==Math.sign(n))p.at='t'});while(at(k).length>Math.abs(n))at(k).pop().at='t';while(at(k).length<Math.abs(n)){const p=at('t').find(z=>z.t==='x'&&z.s===Math.sign(n))||at(k==='r'?'b':'r').find(z=>z.s===Math.sign(n));toSide(p,k)}};
+    if(cur!==f.q||L.B!==Math.abs(bx)||(L.B&&L.sb!==Math.sign(bx))){
+      if(cur!==f.q){at('b').filter(p=>bx===0||p.s!==Math.sign(bx)).forEach(p=>p.at='t');fill('r',f.q);note=st.a===1&&st.c?`Which two numbers multiply to make <b>${num(st.c)}</b> and add to make <b>${num(st.b)}</b>? They are <b>${num(f.q)}</b> and <b>${num(f.s)}</b>. Put ${num(f.q)} on the right side.`:`Put <b>${Math.abs(f.q)}</b> x piece${one(Math.abs(f.q))} on the right side.`}
+      else{fill('b',bx);note=st.c?`Put the other <b>${Math.abs(bx)}</b> at the bottom. Now the corner has ${Math.abs(f.q)} × ${Math.abs(f.s)} = <b>${Math.abs(st.c)}</b> space${one(Math.abs(st.c))}.`:`Put <b>${Math.abs(bx)}</b> x piece${one(Math.abs(bx))} at the bottom.`}
+      return draw()}
+    at('t').filter(p=>p.t==='o').forEach(p=>put(p,'c'));note='The 1s fill the corner. It is a full rectangle! What do the numbers along the top add up to? And down the left side?';draw()}
+  /* drag a piece, or tap it */
+  let D=null;
+  svg.addEventListener('pointerdown',e=>{const s=e.target.closest('.abs'),g=e.target.closest('.abp');if(s){const k=s.dataset.k,L=look(),p=k==='c'?L.to[0]:L.tx.find(z=>z.s===nextS(k,L));if(p)put(p,k);else note='There are no more pieces for this place.';e.preventDefault();return draw()}
+    if(!g)return;const p=st.P.find(z=>z.id===+g.dataset.id);if(!p||p.at==='q')return;const m=sp(svg,e);D={p,g,dx:m.x-p.x,dy:m.y-p.y,x0:m.x,y0:m.y,x:p.x,y:p.y,mv:0};gP.appendChild(g);try{svg.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  svg.addEventListener('pointermove',e=>{if(!D)return;const m=sp(svg,e);if(!D.mv&&Math.hypot(m.x-D.x0,m.y-D.y0)<7)return;D.mv=1;D.g.classList.add('drag');D.x=Math.max(0,Math.min(W-D.p.w,m.x-D.dx));D.y=Math.max(0,Math.min(H-D.p.h,m.y-D.dy));D.g.style.transform=`translate(${D.x}px,${D.y}px)`});
+  const up=()=>{if(!D)return;const{p,g,mv,x,y}=D;D=null;g.classList.remove('drag');st.ans=false;
+    if(!mv){if(p.at==='t'){const L=look();if(p.t==='x'){const c=k=>{const s=k==='r'?L.sr:L.sb;return!s||s===p.s};put(p,L.R&&!L.B&&p.s!==L.sr||!c('r')?'b':'r')}else put(p,'c')}else p.at='t';return draw()}
+    const cx=x+p.w/2,cy=y+p.h/2,ax=OX+st.a*X,ay=OY+X;if(nar?cy>BH+10:cx<TW)p.at='t';
+    else if(p.t==='x')put(p,cx-ax>cy-ay?'r':'b');else{const was=p.at;p.at='t';if(!put(p,[(cx-ax)/U-.5,(cy-ay)/U-.5])&&was==='c')note=''}
+    draw()};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+  /* first screen: choose the numbers */
+  const LO={a:1,b:-12,c:-12},HI={a:3,b:12,c:12};
+  function pick1(){sizes();q('#abE').textContent=ex();['a','b','c'].forEach(k=>{const i=q(`[data-c=${k}]`);i.value=num(st[k]);q(`[data-s="${k},-1"]`).disabled=st[k]<=LO[k];q(`[data-s="${k},1"]`).disabled=st[k]>=HI[k];
+      const t={a:'x2',b:'x',c:'o'}[k],s=st[k]<0?-1:1;q(`[data-i=${k}]`).innerHTML=disc()?qPiece(t,s,4,4,44,44,{disc:true,fs:17}):k==='a'?qPiece(t,s,3,3,46,46,{fs:19}):k==='b'?qPiece(t,s,17,2,18,48,{fs:13}):qPiece(t,s,17,17,18,18,{fs:12})});
+    const d=disc(),u=d?44:34,xx=d?44:108;let o='',x=0,y=6;const run=(t,n,w,h)=>{for(let i=0;i<Math.abs(n);i++){if(x+w>560){x=0;y+=h+7}o+=qPiece(t,Math.sign(n),x,y,w,h,{disc:d,fs:t==='x2'?(d?18:30):17});x+=w+7}if(n){x=0;y+=h+16}};run('x2',st.a,xx,xx);run('x',st.b,u,xx);run('o',st.c,u,u);q('#abV').setAttribute('viewBox',`0 0 560 ${Math.max(200,y)}`);q('#abV').innerHTML=o;const sq=st.g==='s',no=sq&&!abCan(st.a,st.b),w=q('#abNo');q('#abGo').disabled=no||(!st.b&&!st.c);q('#abGo').textContent=sq?'Complete the square':'Build the rectangle';w.hidden=!no;w.textContent=!no?'':st.a>1?`Choose a number of x pieces that divides by ${2*st.a}, such as ${2*st.a} or ${4*st.a}. Then each square gets two equal halves.`:st.b?'Choose an even number of x pieces, such as 4 or 6. We need to cut them into two equal halves.':'Add some x pieces first. We need to cut them into two equal halves.';steps(1)}
+  function exs(){q('#abEx').innerHTML=`<option value="">Or pick an example</option>${(st.g==='s'?ABSQ:ABEX).map(([g,L])=>`<optgroup label="${g}">${L.map(e=>`<option value="${e}">${P2(...e)}</option>`).join('')}</optgroup>`).join('')}`}
+  /* complete the square with the same pieces. from = true when it was opened from the rectangle board */
+  function square(from){st.from=from;if(from)st.g='s';show(3);q('#abQ').textContent=from?'← Back to the rectangle':'← Choose another expression';st.sq=qBuild(q('#abSq'),{fix:[st.a,st.b/(2*st.a),st.c],disc:st.m,on:steps});top3()}
+  const show=n=>['#abOne','#abTwo','#abThree'].forEach((i,j)=>{const e=q(i);e.hidden=j+1!==n;e.style.display=j+1!==n?'none':j?'grid':''});
+  const top3=()=>{if(!document.fullscreenElement)q('#abW').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+  function stage(b){st.sq=null;if(b&&st.g==='s'){st.go=true;return square(false)}st.go=b;show(b?2:1);if(b){st.zp=0;build();draw();top3()}else pick1()}
+  const ready=()=>!q('#abGo').disabled;
+  const read=i=>{const k=i.dataset.c,v=i.value.replace(/[−–]/g,'-').replace(/\s/g,'');if(/^-?\d+$/.test(v))st[k]=Math.max(LO[k],Math.min(HI[k],+v));pick1()};
+  $$('.abn input',el).forEach(i=>{i.onchange=()=>{q('#abEx').value='';read(i)};i.onfocus=()=>i.select();i.onkeydown=e=>{if(e.key==='Enter'){read(i);if(ready())stage(true)}}});
+  $$('[data-s]',el).forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.s.split(',');st[k]=Math.max(LO[k],Math.min(HI[k],st[k]+ +d));q('#abEx').value='';pick1()});
+  q('#abEx').onchange=e=>{if(e.target.value){[st.a,st.b,st.c]=e.target.value.split(',').map(Number);pick1()}};
+  q('#abGo').onclick=()=>stage(true);q('#abB').onclick=()=>stage(false);q('#abR').onclick=()=>{st.zp=0;build();draw()};q('#abN').onclick=next;$$('[data-z]',el).forEach(b=>b.onclick=()=>{zero(+b.dataset.z);draw()});
+  q('#abQ').onclick=()=>{if(!st.from)return stage(false);st.g='f';st.from=false;st.sq=null;show(2);draw();q('#abN').focus({preventScroll:true})};q('#abT').addEventListener('click',e=>{if(e.target.closest('[data-sq]'))square(true)});
+  seg(el,'#abG',st,'g',()=>{if(st.g==='s'&&st.a===1&&st.b===5&&st.c===6){st.b=6;st.c=4}exs();pick1()});exs();
+  q('#abFs').onclick=()=>{const w=q('#abW');if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen().catch(()=>{q('#abFs').textContent='Press F11 for big screen'});else q('#abFs').textContent='Not available on this device'};
+  seg(el,'#abM',st,'m',()=>st.sq?st.sq.disc(st.m):st.go?draw():pick1());stage(false)}
+A.push({id:'algebraboard',lvl:'am',code:'For teachers · Factorise and complete the square',g:'▦',c:'var(--teal)',title:'Algebra Disc Board',
+  blurb:'Factorise or complete the square with algebra pieces, one step at a time.',
+  watch:['x² + x − 6 needs extra x pieces. Adding a <b>zero pair</b> (x and −x) changes nothing, because it is worth 0.','(−1) × (−1) = +1: two red sides make yellow ones. That is why x² − 5x + 6 has <b>two</b> negative factors.','If no full rectangle is possible, there are no whole-number factors. The curve may still cross the x-axis.'],
+  explore:abBoard,
+  gen(i){const S=[[1,1],[-1,-1],[1,-1],[1,1],[-1,-1],[-1,1]][i],p=i===3?2:1;let q,s;do{q=S[0]*ri(1,4);s=S[1]*ri(1,4)}while(q===-s||(p===2&&q%2===0)||q===s||p*s+q===0);const f={p,q,r:1,s},ok=abTxt(f);
+    return{prompt:`These pieces make a rectangle. What is ${P2(p,p*s+q,q*s)} in factorised form?`,fig:abFig(f,i%2===1),choices:[{t:ok,ok:true},{t:abTxt({p,q:-q,r:1,s:-s}),why:`Look at the colour of the x pieces along each side. These factors would give ${num(-(p*s+q))}x.`},{t:abTxt({p,q:-q,r:1,s}),why:`Check the ones: ${br(-q)} × ${br(s)} = ${num(-q*s)}, but we need ${num(q*s)}.`},{t:p===2?abTxt({p,q:s,r:1,s:q}):abTxt({p,q,r:1,s:-s}),why:p===2?`Expand it: the x term would be ${num(2*q+s)}x.`:`Check the ones: ${br(q)} × ${br(-s)} = ${num(-q*s)}, but we need ${num(q*s)}.`}],explain:`One side is ${poly([p,q],['x',''])} and the other is ${poly([1,s],['x',''])}, so ${P2(p,p*s+q,q*s)} = ${ok}.`}}});
+
 /* ================= SHELL ================= */
 const LV={s1:['Secondary 1','G3 Maths'],s2:['Secondary 2','G3 Maths'],s3:['Secondary 3/4','G3 Maths'],am:['Additional Maths','Sec 3/4']};
 let filter=store.get('vlab-filter')||'all';

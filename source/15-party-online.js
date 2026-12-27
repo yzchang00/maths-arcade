@@ -50,7 +50,8 @@ function olToLobby(){const h=hostPeer(),hg=h&&!h.sameTab&&h.presence.game,id=olC
 function olEndButtons(){return `<div class="row">${ONLINE.host?'<button class="btn primary" id="olAgain2">Rematch for everyone</button>':'<span style="color:var(--muted)">The host can start a rematch.</span>'}<button class="btn" id="olLobbyBtn">Back to the room</button><a class="btn" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Leave the room</a></div>`}
 function olWireEnd(){if($('olAgain2'))$('olAgain2').onclick=()=>{sfx.tap();olHostStart()};if($('olLobbyBtn'))$('olLobbyBtn').onclick=()=>{sfx.tap();olToLobby()}}
 /* normal games: add "Back to the room" to the online end screen */
-function olEndExtras(){const e=$('olEnd');if(!e||$('olLobbyBtn'))return;const r=e.querySelector('.row');if(r)r.insertAdjacentHTML('beforeend','<button class="btn" id="olLobbyBtn">Back to the room</button>');olWireEnd()}
+function olEndExtras(){const e=$('olEnd');if(!e||$('olLobbyBtn'))return;const r=e.querySelector('.row');if(r)r.insertAdjacentHTML('beforeend','<button class="btn" id="olLobbyBtn">Back to the room</button>');olWireEnd();
+  if(ctx&&ctx.G.endExtra&&!olMeScr())e.insertAdjacentHTML('beforeend',ctx.G.endExtra(ctx))}  /* the game's own reward, e.g. Drone Dive's music video */
 
 /* ---------- lobby settings (host chooses; everyone sees) ---------- */
 function olCfgDefaults(id){const G=GAMES[id],O=G&&G.online;if(!ONLINE.cfg){const me=ONLINE.peers.find(p=>p.sameTab);ONLINE.cfg=me&&me.presence.topic!==undefined?{topic:me.presence.topic,teams:+me.presence.teams||2}:{}}
