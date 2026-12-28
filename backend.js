@@ -64,9 +64,12 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     return setDoc(ref, { ...base, first: s.exists() && s.data().first ? s.data().first : serverTimestamp() });
   };
   // Is this account staff? The admin list is in firebase-config.js. Teachers are documents in staff/{email} = { role: "teacher", classes: ["5B", ...] }.
+  const isOwner = (u) => !!u.emailVerified && ADMINS.includes(String(u.email || "").toLowerCase());
+  // The owner can look at the site as Admin, Teacher or Student (the switch in source/2e-board.js). The choice stays on this device and only
+  // changes what the pages show. What the account may read or change is always decided by isAdmin() in firestore.rules.
+  const viewOf = (v) => { v = ["admin", "teacher", "student"].includes(v) ? v : "admin"; return { owner: true, view: v, admin: v === "admin", staff: v !== "student" }; };
   const staffOf = async (u) => {
     const email = String(u.email || "").toLowerCase();
-    if (ADMINS.includes(email)) return { admin: true, staff: true };
     try { const s = await getDoc(doc(db, "staff", email)); if (s.exists()) return { admin: false, staff: true, classes: s.data().classes || [] }; } catch (e) {}
     return { admin: false, staff: false };
   };
@@ -221,6 +224,9 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     }); },
     canSignIn: true,
     user: null,
+    setView: (v) => { const u = window.ARCB.user; if (!u || !u.owner) return;
+      const w = viewOf(v); try { LS.setItem("arcView", w.view); } catch (e) {}
+      window.ARCB.user = { ...u, ...w }; dispatchEvent(new Event("arcb-auth")); },
     // A pupil's anonymous ID is upgraded to their Google account, so the scores they already saved stay theirs.
     // If that Google account was already used on another device, it simply signs in to it.
     signIn: async () => {
@@ -237,7 +243,7 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
       return signInWithPopup(auth, p);
     },
     // Signing out also clears this device's progress, so the next pupil on a shared device starts fresh.
-    signOut: async () => { clearTimeout(timer); progKeys().forEach(k => LS.removeItem(k)); await signOut(auth); authReady = null; ensureAuth(); }
+    signOut: async () => { clearTimeout(timer); LS.removeItem("arcView"); progKeys().forEach(k => LS.removeItem(k)); await signOut(auth); authReady = null; ensureAuth(); }
   };
 
   // ---- Online rooms: each player is one small document in rooms/arc-<code>/p/<their id>_<tab>. Everyone in the room watches the list live.
@@ -286,10 +292,10 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     user = null; window.ARCB.user = null;
     if (u && !u.isAnonymous) {
       try { const s = await getDoc(doc(db, "players", u.uid)); if (s.exists()) mergeIn(s.data().p); } catch (e) { console.warn("Could not load progress", e); }
-      user = u; window.ARCB.user = { id: u.uid, first: clean((u.displayName || "").split(" ")[0], 20), admin: false, staff: false };
+      user = u; window.ARCB.user = { id: u.uid, first: clean((u.displayName || "").split(" ")[0], 20), admin: false, staff: false, ...(isOwner(u) ? viewOf(LS.getItem("arcView")) : {}) };
       save();
       touchUser(u).catch(e => console.warn("Profile not saved", e));
-      staffOf(u).then(r => { if (window.ARCB.user && user === u) { Object.assign(window.ARCB.user, r); if (r.staff) dispatchEvent(new Event("arcb-auth")); } });
+      if (!isOwner(u)) staffOf(u).then(r => { if (window.ARCB.user && user === u) { Object.assign(window.ARCB.user, r); if (r.staff) dispatchEvent(new Event("arcb-auth")); } });
     }
     dispatchEvent(new Event("arcb-auth"));
   });

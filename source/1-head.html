@@ -825,6 +825,17 @@ body.playing .gbtn{display:none}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:800;color:var(--teal);text-decoration:underline;cursor:pointer}
 .hwname1{display:grid;gap:4px;font-weight:800}.hwname1 input{font:700 1.05rem var(--body);padding:8px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--surface);color:var(--ink);width:min(260px,80vw)}
 @media (max-width:480px){.hwgo b{font-size:1.08rem}.hwgo .hwic{font-size:2rem}.hwfront .hwcust{font-size:2.5rem}.hwbub{font-size:1rem}.hwboard{font-size:1.02rem}.hwstalls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hwic{font-size:1.9rem}.hwserve b{font-size:.98rem}.hwbanner{font-size:1.1rem}.hwmodes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+#staffCorner{position:fixed;right:12px;bottom:12px;z-index:40;display:grid;justify-items:end;gap:6px;font:800 13px var(--body);color:var(--ink)}
+#staffCorner .sclink{background:var(--surface);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:6px 12px;text-decoration:none;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+#staffCorner .scbox{background:var(--surface);border:2px solid var(--ink);border-radius:16px;padding:7px 8px 8px;display:grid;gap:5px;width:236px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+#staffCorner .sctitle{padding-left:4px;font-size:12px}#staffCorner small{padding:0 4px;font:600 12px/1.35 var(--body);color:var(--muted)}
+#staffCorner .scseg{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+#staffCorner .scseg button{font:800 13px var(--body);color:var(--ink);background:transparent;border:0;padding:8px 2px;cursor:pointer}#staffCorner .scseg button+button{border-left:2px solid var(--ink)}
+#staffCorner .scseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#staffCorner .scseg button:focus-visible{outline:3px solid var(--violet);outline-offset:-3px}
+body.hasviewas{padding-bottom:140px}
+.hidtag{display:inline-block;margin-top:6px;font:800 12px var(--body);color:var(--ink);border:1.5px dashed var(--ink);border-radius:999px;padding:1px 9px}
+@media(max-width:600px){#staffCorner .scbox{width:206px}#staffCorner small,#staffCorner .sctitle{display:none}#staffCorner .scbox{padding:4px}body.hasviewas{padding-bottom:110px}}
+@media print{#staffCorner{display:none}}
 </style>
 
 <canvas id="bgfx" aria-hidden="true"></canvas>

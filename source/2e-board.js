@@ -61,12 +61,18 @@ function playerPrompt(after){const o=document.createElement('div');o.className='
     <p style="margin:6px 0 0;font-size:.9rem;color:var(--muted)">If you sign in, your teacher can see your Google name and email, and how you did in each game, to help you improve.</p><p id="lbErr" class="askneed"></p></div>`;
   $('lbGuest').onclick=()=>{if(!(arcMe()||{}).nick)arcSetMe({nick:'',cls:'',guest:1});close()};
   $('lbGoogle').onclick=async()=>{$('lbErr').textContent='';try{await arcSignIn();if(!signedIn())throw 0;const m=arcMe();if(m&&m.nick){if(window.ARCB.profile)window.ARCB.profile().catch(()=>{});close();if(after)after()}else nickForm()}catch(e){$('lbErr').textContent='Sign-in did not finish. Try again, or play as a guest.'}}}
-/* Tracker link: a small pill fixed in the bottom-right corner of the home pages, shown only to the admin and to teachers. */
-function staffCorner(){var u=window.ARCB&&window.ARCB.user,h=location.hash.slice(1),on=!!(u&&u.staff)&&(h===''||h==='start'||h==='secondary'),a=document.getElementById('staffCorner');
+/* Bottom-right corner of the menu pages, never inside a game.
+   Teachers: a link to their classes. The owner (admin account): the same link plus a switch to see the site as Admin, Teacher or Student.
+   The switch only changes what is shown. What an account may really read or change is decided by firestore.rules. */
+const VIEWAS=[['admin','Admin','Everything is open, including what is hidden from pupils.'],['teacher','Teacher','What a teacher sees: class tracker, prize preview and all videos.'],['student','Student','What a signed-in pupil sees: no teacher tools, videos locked until won.']];
+function staffCorner(){var u=window.ARCB&&window.ARCB.user,h=location.hash.slice(1),on=!!(u&&(u.staff||u.owner))&&(isHome()||(u.owner&&(/^leaderboard/.test(h)||/^carnival(\/(preview|book|board))?$/.test(h)))),a=document.getElementById('staffCorner');
+  document.body.classList.toggle('hasviewas',on&&!!u.owner);
   if(!on){if(a)a.remove();return}
-  if(!a){a=document.createElement('a');a.id='staffCorner';a.href='dashboard.html';a.title='See who has signed in and how they are doing';
-    a.style.cssText='position:fixed;right:12px;bottom:12px;z-index:40;display:inline-flex;align-items:center;gap:6px;font:800 13px var(--body);color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:999px;padding:6px 12px;text-decoration:none;box-shadow:0 3px 0 rgba(0,0,0,.18)';document.body.appendChild(a)}
-  a.textContent='🛠 '+(u.admin?'Tracker':'My classes')}
+  if(!a){a=document.createElement('div');a.id='staffCorner';document.body.appendChild(a)}
+  const v=u.owner&&VIEWAS.find(x=>x[0]===u.view);
+  a.innerHTML=(u.staff?`<a class="sclink" href="dashboard.html" title="See who has signed in and how they are doing">🛠 ${u.admin?'Tracker':'My classes'}</a>`:'')
+    +(v?`<div class="scbox" role="group" aria-label="View the site as"><span class="sctitle">View the site as</span><div class="scseg">${VIEWAS.map(([k,n,d])=>`<button data-view="${k}" aria-pressed="${k===u.view}" title="${d}">${n}</button>`).join('')}</div><small>${v[2]}</small></div>`:'');
+  a.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const k=b.dataset.view;if(k===u.view)return;sfx.tap();window.ARCB.setView(k);staffCorner();const n=document.querySelector('#staffCorner [data-view="'+k+'"]');if(n)n.focus({preventScroll:true})})}
 window.addEventListener('hashchange',function(){setTimeout(staffCorner,0)});window.addEventListener('arcb-auth',function(){setTimeout(staffCorner,0)});window.addEventListener('arcb-ready',function(){setTimeout(staffCorner,0)});
 function hubPlayerBar(){if(!window.ARCB)return '';const me=myProfile(),u=window.ARCB.user;
   const champs='<a class="btn primary" href="#carnival/board" style="text-decoration:none;display:inline-flex;align-items:center">🏆 Champions</a><a class="btn" href="#carnival" style="text-decoration:none;display:inline-flex;align-items:center">🎪 Carnival</a>';

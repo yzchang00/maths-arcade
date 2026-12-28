@@ -9,7 +9,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif}
 main{max-width:1100px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:18px}
 h1{font:700 2rem Fredoka,system-ui;margin:0}h2{font:600 1.25rem Fredoka,system-ui;margin:0 0 10px}
-.backarc{display:inline-flex;align-items:center;gap:6px;font:800 15px Nunito,system-ui;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:999px;padding:6px 14px;text-decoration:none;margin-bottom:10px}.backarc:hover{background:var(--ink);color:var(--surface)}
+.backarc{justify-self:start;display:inline-flex;align-items:center;gap:6px;font:800 15px Nunito,system-ui;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:999px;padding:6px 14px;text-decoration:none;margin-bottom:10px}.backarc:hover{background:var(--ink);color:var(--surface)}
 .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .btn{font:800 15px Nunito,system-ui;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:12px;padding:7px 14px;cursor:pointer}
 .btn.primary{background:var(--ink);color:var(--bg)}.btn.sm{padding:3px 10px;font-size:13px;border-width:1.5px}
@@ -28,6 +28,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .tag{font:800 11px Nunito;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .pill{display:inline-block;font:800 12px Nunito;border:1.5px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
 [hidden]{display:none!important}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--surface)}.seg button{font:800 15px Nunito,system-ui;color:var(--ink);background:transparent;border:0;padding:7px 14px;cursor:pointer}.seg button+button{border-left:2px solid var(--ink)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style></head>
 <body><main id="app"><div class="signin card"><a class="backarc" href="index.html" title="Go back to the Maths Arcade games">← Back to Maths Arcade</a><span class="tag">Maths Arcade</span><h1>Teacher tracker</h1><p class="muted" id="msg">Loading…</p><button class="btn primary" id="go" hidden>Sign in with Google</button></div></main>
 <script type="module">
@@ -44,8 +45,15 @@ $('go').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>$('m
 onAuthStateChanged(auth,u=>{/* the games give each device an invisible anonymous ID; that is not a teacher sign-in */if(!u||u.isAnonymous){$('msg').textContent='Sign in with the teacher Google account to see who is using the arcade.';$('go').hidden=false;return}
   const email=(u.email||'').toLowerCase(),no=()=>{$('msg').innerHTML=`${esc(u.email)} does not have access. Ask the admin to add you as a teacher. <button class="btn sm" id="out">Sign out</button>`;$('go').hidden=true;$('out').onclick=()=>signOut(auth)};
   /* Admins (firebase-config.js) see everything. Teachers (a staff/{email} document with their classes) see only the pupils in those classes. */
-  if(teacherEmails.map(x=>x.toLowerCase()).includes(email)){ROLE={admin:true,classes:[]};start(u);return}
+  if(u.emailVerified&&teacherEmails.map(x=>x.toLowerCase()).includes(email)){let v='admin';try{v=localStorage.getItem('arcView')||v}catch(e){}ownerView(u,v);return}
   getDoc(doc(db,'staff',email)).then(s=>{if(!s.exists())return no();ROLE={admin:false,classes:(s.data().classes||[]).slice(0,10)};start(u)}).catch(no)});
+/* ---------- The owner's switch: see the tracker as Admin, Teacher or Student (same choice as on the games site, kept on this device).
+   It only changes what is shown. firestore.rules decides what each account may really read or change. ---------- */
+const VIEWAS=[['admin','Admin'],['teacher','Teacher'],['student','Student']];
+let viewRun=0,loading=Promise.resolve();
+function ownerView(u,v){if(!VIEWAS.some(x=>x[0]===v))v='admin';try{localStorage.setItem('arcView',v)}catch(e){}
+  ROLE={owner:true,view:v,admin:v==='admin',classes:[]};selUid=null;cls='';start(u)}
+const viewSwitch=()=>ROLE.owner?`<div class="card row" style="padding:10px 14px"><b>View the tracker as</b><div class="seg" role="group" aria-label="View the tracker as">${VIEWAS.map(([k,n])=>`<button data-view="${k}" aria-pressed="${k===ROLE.view}">${n}</button>`).join('')}</div><span class="muted">${{admin:'Everything, for every class.',teacher:'What a teacher sees. A real teacher sees only the classes you gave them; here you see all of them.',student:'Students cannot open this page.'}[ROLE.view]}</span></div>`:'';
 /* ---------- Students: pupils who signed in with Google (users) and every game they finished (plays) ---------- */
 let U=[],PL=[],ROLE={admin:true,classes:[]},selUid=null,SERR='';
 const mapU=d=>{const x=d.data();return{id:d.id,name:x.name||'',email:x.email||'',nick:x.nick||'',cls:x.cls||'',first:x.first?x.first.toMillis():0,last:x.last?x.last.toMillis():0}};
@@ -147,7 +155,9 @@ let V=[],S=[],days=7,cls='';
 /* Each record read counts towards Firebase's free 50,000 reads a day, so the tracker reads at most this many visits per refresh. */
 const VMAX=4000;
 async function load(){const cut=Timestamp.fromMillis(Date.now()-days*864e5);SERR='';
-  if(!ROLE.admin){V=[];S=[];U=[];PL=[];const cl=ROLE.classes;if(!cl.length){SERR='No classes have been assigned to you yet.';return}
+  if(!ROLE.admin){V=[];S=[];U=[];PL=[];FB=[];WAL={};TLOG=[];
+    if(ROLE.owner)ROLE.classes=[...new Set((await getDocs(query(collection(db,'users'),orderBy('last','desc'),limit(1000)))).docs.map(d=>d.data().cls).filter(Boolean))].sort().slice(0,30);
+    const cl=ROLE.classes;if(!cl.length){SERR=ROLE.owner?'No signed-in pupil has typed a class yet.':'No classes have been assigned to you yet.';return}
     const [us,ps]=await Promise.all([getDocs(query(collection(db,'users'),where('cls','in',cl),limit(1000))),getDocs(query(collection(db,'plays'),where('cls','in',cl),limit(3000)))]);
     U=us.docs.map(mapU);PL=ps.docs.map(mapP).filter(p=>p.t>=cut.toMillis()).sort((a,b)=>b.t-a.t);return}
   await loadFeedback();
@@ -156,10 +166,13 @@ async function load(){const cut=Timestamp.fromMillis(Date.now()-days*864e5);SERR
   catch(e){U=[];PL=[];SERR='Could not load the student profiles ('+e.code+'). Deploy the latest firestore.rules, then press Refresh.'}
   const [v,s]=await Promise.all([getDocs(query(collection(db,'visits'),where('ts','>=',cut),orderBy('ts','desc'),limit(VMAX))),getDocs(query(collection(db,'scores'),orderBy('ts','desc'),limit(1500)))]);
   V=v.docs.map(d=>({id:d.id,...d.data(),t:d.data().ts?d.data().ts.toMillis():Date.now()}));S=s.docs.map(d=>({id:d.id,...d.data(),t:d.data().ts?d.data().ts.toMillis():Date.now()}))}
-function start(u){$('app').innerHTML=`<a class="backarc" href="index.html" title="Go back to the Maths Arcade games">← Back to Maths Arcade</a><div class="top"><div><span class="tag">Maths Arcade</span><h1>Teacher tracker</h1></div><div class="row"><select id="days"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
-  <select id="cls"><option value="">All classes</option></select>${ROLE.admin?'<button class="btn" id="csv">Download CSV</button>':''}<button class="btn" id="re">Refresh</button><button class="btn sm" id="out">Sign out ${esc(u.email)}</button></div></div><div id="body"><p class="muted">Loading data…</p></div>`;
-  $('out').onclick=()=>signOut(auth).then(()=>location.reload());$('days').onchange=()=>{days=+$('days').value;refresh()};$('cls').onchange=()=>{cls=$('cls').value;draw()};$('re').onclick=refresh;if($('csv'))$('csv').onclick=csv;refresh()}
-async function refresh(){$('body').innerHTML='<p class="muted">Loading data…</p>';try{await load()}catch(e){$('body').innerHTML=`<p>Could not load data: ${esc(e.message)}</p><p class="muted">If it mentions an index, open the link in the browser console once to create it.</p>`;return}
+function start(u){const back='<a class="backarc" href="index.html" title="Go back to the Maths Arcade games">← Back to Maths Arcade</a>',wire=()=>document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view!==ROLE.view)ownerView(u,b.dataset.view)});
+  if(ROLE.view==='student'){viewRun++;$('app').innerHTML=`${back}${viewSwitch()}<div class="card"><h1>Students cannot see the tracker</h1><p>A student who opens this page is told they do not have access. There is no link to it on their screen.</p><a class="btn primary" style="display:inline-block;text-decoration:none" href="index.html">Open the games site as a student</a></div>`;wire();return}
+  $('app').innerHTML=`${back}${viewSwitch()}<div class="top"><div><span class="tag">Maths Arcade</span><h1>Teacher tracker</h1></div><div class="row"><select id="days"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+  <select id="cls"><option value="">All classes</option></select>${ROLE.admin?'<button class="btn" id="csv">Download CSV</button>':''}<button class="btn" id="re">Refresh</button><button class="btn sm" id="out">Sign out ${esc(u.email)}</button></div></div><div id="body"><p class="muted">Loading data…</p></div>`;wire();$('days').value=days;
+  $('out').onclick=()=>{try{localStorage.removeItem('arcView')}catch(e){}signOut(auth).then(()=>location.reload())};$('days').onchange=()=>{days=+$('days').value;refresh()};$('cls').onchange=()=>{cls=$('cls').value;draw()};$('re').onclick=refresh;if($('csv'))$('csv').onclick=csv;refresh()}
+async function refresh(){const run=++viewRun;$('body').innerHTML='<p class="muted">Loading data…</p>';try{/* one load at a time, so a slow load of the last view can't overwrite this one */await (loading=loading.catch(()=>{}).then(()=>run===viewRun?load():0))}catch(e){if(run!==viewRun)return;$('body').innerHTML=`<p>Could not load data: ${esc(e.message)}</p><p class="muted">If it mentions an index, open the link in the browser console once to create it.</p>`;return}
+  if(run!==viewRun)return;
   const cs=[...new Set([...V,...S,...U].map(x=>x.cls).filter(Boolean))].sort();$('cls').innerHTML='<option value="">All classes</option>'+cs.map(c=>`<option ${c===cls?'selected':''}>${esc(c)}</option>`).join('');draw()}
 const who=x=>x.nick?`${x.nick}|${x.cls||''}`:'';
 function draw(){if(!ROLE.admin){$('body').innerHTML=`<div style="display:grid;gap:12px"><p class="muted" style="margin:0">You can see pupils in: ${esc(ROLE.classes.join(', ')||'no classes yet')}.</p>${studentsCard()}</div>`;wireStudents();return}

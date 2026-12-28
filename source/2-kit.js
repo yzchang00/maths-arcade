@@ -230,7 +230,7 @@ const hostPeer=()=>{const ps=ONLINE.peers.filter(p=>p.presence&&p.presence.nick)
 /* games that can be played in an online room: every normal game, plus party games that have an online version.
    RULE FOR NEW GAMES: every new game must work in all four modes (Solo, vs Robot, Pass & play, Online room). Build rounds with addGame + api.done,
    or, for a custom game, give it an `online` entry. Never use ownStart unless the game truly cannot be played in a room. */
-const olCan=id=>!!(GAMES[id]&&!GAMES[id].ownStart&&(!GAMES[id].custom||GAMES[id].online));
+const olCan=id=>!!(GAMES[id]&&!GAMES[id].hidden&&!GAMES[id].ownStart&&(!GAMES[id].custom||GAMES[id].online));
 /* host's level: whatever the host picked for themselves (also the starting suggestion for everyone) */
 const olValid=p=>!!(p&&olCan(p.game)&&p.level==='mixed'&&Number.isFinite(+p.seed));
 const olThisGame=p=>p.presence&&ONLINE.lastStart&&p.presence.startAt===ONLINE.lastStart;
