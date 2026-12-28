@@ -398,11 +398,13 @@ const W=()=>ST.w||{tokens:0,glitter:0,goesToday:0,free:{}};
 const top3=extra=>[...ST.owned,...(extra?[extra]:[])].filter(x=>BY[x]).sort((a,b)=>RANK[BY[b].r]-RANK[BY[a].r]||S.indexOf(BY[a])-S.indexOf(BY[b])).slice(0,3);
 /* free practice go: only during Qubi's tour, once per booth */
 let freeKind=null;
-const isFree=b=>ready()&&freeKind===b&&!!ST.w&&!(ST.w.free||{})[b];
-const canPay=()=>ready()&&!!ST.w&&W().tokens>=COST&&W().goesToday<GOES;
+const isFree=b=>!adminView()&&ready()&&freeKind===b&&!!ST.w&&!(ST.w.free||{})[b];
+const canPay=()=>adminView()||ready()&&!!ST.w&&W().tokens>=COST&&W().goesToday<GOES;
 const canGo=b=>isFree(b)||canPay();
 /* one go: the server stamps the time, the time picks the sticker, then the prize is saved (new sticker, or 1 Glitter if it's a repeat) */
-async function spend(booth){const free=isFree(booth);if(!free&&!canPay())return null;
+async function spend(booth){
+  if(adminView())return {s:BY[pickSid(Date.now())],dup:false};  /* Admin view: a test go. Unlimited, no tokens, nothing saved */
+  const free=isFree(booth);if(!free&&!canPay())return null;
   let g;try{g=await API().go(booth,free)}catch(e){console.warn(e);toast('Could not reach the carnival. Check your internet and try again.');await reWallet();return null}
   if(g.err){await reWallet();return null}
   if(free)freeKind=null;
@@ -417,7 +419,7 @@ async function pendingPrizes(){if(!ready())return;let p=[];try{p=await API().pen
 /* ---------- page shell ---------- */
 const V=()=>$('view');
 function walletHTML(){const w=W();return `<span class="cv-wallet" title="Your tokens and Glitter"><span class="cv-pill" id="cvTok">${TOKEN}${w.tokens}</span><span class="cv-pill" id="cvGl">${GLITTER}${w.glitter}</span></span>`}
-const goesHTML=()=>`<span class="cv-goes">Goes today: ${Math.min(GOES,W().goesToday)} of ${GOES}</span>`;
+const goesHTML=()=>adminView()?'<span class="cv-goes">Admin: unlimited test goes</span>':`<span class="cv-goes">Goes today: ${Math.min(GOES,W().goesToday)} of ${GOES}</span>`;
 function refreshWallet(){document.querySelectorAll('.cv-wallet').forEach(x=>x.outerHTML=walletHTML());document.querySelectorAll('.cv-goes').forEach(x=>x.outerHTML=goesHTML())}
 function bump(id){const e=$(id);if(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
 function guestBar(){if(!window.ARCB)return `<div class="cv-note">The carnival saves tokens and stickers on the class website only.</div>`;
@@ -426,7 +428,7 @@ function guestBar(){if(!window.ARCB)return `<div class="cv-note">The carnival sa
 function wireGuest(){const a=$('cvSign');if(a)a.onclick=()=>playerPrompt(()=>carnivalRoute(location.hash.slice(1)));const b=$('cvNick');if(b)b.onclick=()=>playerPrompt(()=>carnivalRoute(location.hash.slice(1)))}
 const odds=()=>`<div class="cv-odds">${[['c',70],['r',22],['s',7],['l',1]].map(([r,p])=>`<span class="cv-odd"><i class="cv-dot" style="background:${RCOL[r]}"></i>${r==='l'&&!evOn()?'Super rare':RNAME[r]} ${p}%</span>`).join('')}</div>`;
 /* what to do when there are no goes or tokens left: never a dead end */
-function outMsg(){if(!ready()||!ST.w)return '';const noGoes=W().goesToday>=GOES,noTok=W().tokens<COST;if(!noGoes&&!noTok)return '';
+function outMsg(){if(adminView()||!ready()||!ST.w)return '';const noGoes=W().goesToday>=GOES,noTok=W().tokens<COST;if(!noGoes&&!noTok)return '';
   const head=noGoes?"<b>That's your 3 goes for today!</b> Your goes come back tomorrow.":`<b>You need ${COST} tokens for a go.</b> You have ${W().tokens}. Finish a game with at least 1 star to earn more.`;
   return `<span class="cv-outbox">${QB({})}<span>${head}<br>What would you like to do now?</span></span>
   <span class="cv-btns">${noGoes?'':'<button class="btn sm cv-r" data-cvgames>Play a game to earn tokens</button>'}<a class="btn sm cv-v" href="#carnival/book">See my sticker book</a><a class="btn sm cv-t" href="#carnival">Back to the carnival map</a>${noGoes?'<button class="btn sm" data-cvgames>Play more games</button>':''}</span>`}
@@ -487,7 +489,7 @@ function mapView(){
   mapState();showNotice()}
 function mapState(){const M=mys(),S2=STORY[M.lv],got=ST.owned.has(S2.prize),m=$('cvMap');if(!m)return;
   m.classList.toggle('started',!!M.started&&!got);m.querySelectorAll('[data-clue]').forEach(c=>c.style.display=M.started&&M.found[c.dataset.clue-1]?'none':'');
-  const w=W();$('cvBubble').textContent=!ready()?'Tap a booth to look inside! Psst… Bobo the clown looks worried.':w.goesToday>=GOES?"You've used your 3 goes today. Visit your sticker book or the Champions stage, or play more games!":w.tokens<COST?`You need ${COST} tokens for a go. Finish a game to earn more!`:!M.started?'Tap a booth to play! Psst… Bobo the clown looks worried.':got?'Tap a booth to play!':M.found.every(Boolean)?'You found every clue! Go back to the purple tent.':`Clues found: ${M.found.filter(Boolean).length} of 3. Look for the sparkles!`}
+  const w=W();$('cvBubble').textContent=adminView()?'Admin view: every booth, sticker and story is open.':!ready()?'Tap a booth to look inside! Psst… Bobo the clown looks worried.':w.goesToday>=GOES?"You've used your 3 goes today. Visit your sticker book or the Champions stage, or play more games!":w.tokens<COST?`You need ${COST} tokens for a go. Finish a game to earn more!`:!M.started?'Tap a booth to play! Psst… Bobo the clown looks worried.':got?'Tap a booth to play!':M.found.every(Boolean)?'You found every clue! Go back to the purple tent.':`Clues found: ${M.found.filter(Boolean).length} of 3. Look for the sparkles!`}
 function mapAct(a){
   if(tourEls&&tourList===TOUR&&SIDE.includes(a)&&DETOUR[a]){tourDetach();if(BOOTHS.includes(a))freeKind=a;if(a==='pond')SFX.quack();tourResume=tourI+1;tourList=DETOUR[a];go('#carnival/'+a);return}
   if(tourEls)tourEnd();
@@ -499,7 +501,7 @@ async function showNotice(){const N=ST.w&&ST.w.notice;const box=$('cvNotice');if
   if(N.n>0)SFX.coin();try{await API().clearNotice();ST.w.notice=null}catch(e){}}
 
 /* ---------- reveal a sticker ---------- */
-function reveal(s,dup,extra,preview,pay=false,more=0){const w=document.createElement('div');w.className='cv-sheet';
+function reveal(s,dup,extra,preview,pay=false,more=0){if(adminView()&&!extra)preview=true;const w=document.createElement('div');w.className='cv-sheet';
   const ray=s.r!=='c'?`<svg viewBox="0 0 100 100" class="cv-burst" aria-hidden="true">${Array.from({length:12},(_,i)=>`<path d="M50 50L${50+60*Math.cos(i*Math.PI/6)} ${50+60*Math.sin(i*Math.PI/6)}L${50+60*Math.cos(i*Math.PI/6+.25)} ${50+60*Math.sin(i*Math.PI/6+.25)}z" fill="${RCOL[s.r]}"/>`).join('')}</svg>`:'';
   const last=!preview&&ready()&&ST.w&&W().goesToday>=GOES&&s.r!=='x'&&!extra;
   SFX.jingle(s.r);w.innerHTML=`<div role="dialog" aria-label="Your sticker">${extra?`<p class="small"><b>${esc(extra)}</b></p>`:''}<span class="cv-chip cv-r-${s.r}">${RNAME[s.r]}</span><div class="big${s.film?' full':''}${s.r==='i'?' rare':''}">${ray}<div style="position:relative${s.r==='i'?';height:100%':''}">${s.r==='i'?card3D(s):stickerSVG(s)}</div></div>${s.r==='i'?CARDTIP:''}<h3>${esc(s.name)}</h3>
@@ -509,7 +511,7 @@ function reveal(s,dup,extra,preview,pay=false,more=0){const w=document.createEle
 
 /* ---------- Duck Pond ---------- */
 let quackT=null;
-function boothNote(booth,extra){return isFree(booth)?`<b>Practice go!</b> This one is free: no tokens, and it doesn't count toward your 3 goes.`:!ready()?'Sign in and pick a nickname to play.':outMsg()||`Each go costs <b>${COST} tokens</b>. You have ${W().tokens}. ${extra}`}
+function boothNote(booth,extra){return adminView()?'<b>Admin test goes.</b> Play as often as you like. No tokens are used and no stickers are saved. Switch to Student view for real goes.':isFree(booth)?`<b>Practice go!</b> This one is free: no tokens, and it doesn't count toward your 3 goes.`:!ready()?'Sign in and pick a nickname to play.':outMsg()||`Each go costs <b>${COST} tokens</b>. You have ${W().tokens}. ${extra}`}
 function pondView(){
   V().innerHTML=`<div class="cv"><div class="gbar"><a class="back" href="#carnival">← Carnival map</a>${ready()?walletHTML():''}</div>${guestBar()}
     <div class="cv-card"><div class="cv-awn"></div><div class="cv-split"><h2>Duck Pond</h2>${ready()?goesHTML():''}</div>
@@ -518,7 +520,7 @@ function pondView(){
 function pondDraw(){const can=canGo('pond')&&!ST.busy,nums=[3,7,12,16,21];
   $('cvPond').innerHTML=nums.map((n,i)=>`<button class="cv-duck" style="top:${i%2?118:28}px;animation-duration:${11+i*1.7}s;animation-delay:-${i*2.3}s" aria-label="Duck ${n}" ${can?'':'disabled'}>${DUCK(n)}</button>`).join('');
   $('cvPond').querySelectorAll('.cv-duck').forEach(d=>d.onclick=()=>pick(d));
-  const shut=!!outMsg()&&!isFree('pond');$('cvPond').classList.toggle('closed',shut||!ready());$('cvPondNote').classList.toggle('out',shut);$('cvPondNote').innerHTML=boothNote('pond','Every go gives a sticker, and a repeat becomes 1 Glitter.')}
+  const shut=!!outMsg()&&!isFree('pond');$('cvPond').classList.toggle('closed',shut||!(ready()||adminView()));$('cvPondNote').classList.toggle('out',shut);$('cvPondNote').innerHTML=boothNote('pond','Every go gives a sticker, and a repeat becomes 1 Glitter.')}
 async function pick(d){if(ST.busy||!canGo('pond'))return;ST.busy=true;tourHide(true);
   $('cvPond').querySelectorAll('.cv-duck').forEach(x=>x.disabled=true);d.classList.add('picked');SFX.quack(1.1);setTimeout(()=>SFX.splash(),250);
   const [res]=await Promise.all([spend('pond'),wait(650)]);ST.busy=false;refreshWallet();bump('cvTok');
@@ -578,14 +580,15 @@ const clueBoxes=M=>`<div class="cv-clues">${STORY[M.lv].clues.map((c,i)=>`<span 
 const lvPick=M=>`<p class="small muted" style="text-align:center">Want the other story? <button class="btn sm" data-lvp="${M.lv==='pri'?'sec':'pri'}">Try the ${M.lv==='pri'?'Secondary':'Primary'} story</button></p>`;
 function bindLv(w){w.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{mysSave({lv:b.dataset.lvp,started:1,found:[0,0,0]});w.remove();mysteryTent()})}
 function mysteryTent(){const M=mys(),S2=STORY[M.lv],P=BY[S2.prize];SFX.tick();
-  if(ST.owned.has(S2.prize)){const [w]=sheet(`<h3>${S2.title}</h3><p>You already solved this mystery and won the <b>${esc(P.name)}</b>. A new story arrives with a later event.</p><div style="width:110px;margin:0 auto">${stickerSVG(P)}</div>${lvPick(M)}<button class="btn" data-x>Close</button>`);bindLv(w);return}
+  if(ST.owned.has(S2.prize)&&!adminView()){const [w]=sheet(`<h3>${S2.title}</h3><p>You already solved this mystery and won the <b>${esc(P.name)}</b>. A new story arrives with a later event.</p><div style="width:110px;margin:0 auto">${stickerSVG(P)}</div>${lvPick(M)}<button class="btn" data-x>Close</button>`);bindLv(w);return}
   if(M.started&&M.found.every(Boolean)){openChest();return}
   const [w]=sheet(`<span class="cv-chip cv-r-x" style="align-self:center">Hidden story</span><h3>${S2.title}</h3><p>${S2.intro}</p>
     <p class="small muted">Prize: an exclusive <b>${esc(P.name)}</b> sticker you can't win anywhere else. No tokens needed.</p>${clueBoxes(M)}${lvPick(M)}
-    <button class="btn cv-v" data-x>${M.started?'Keep looking':"I'll find the clues!"}</button>`);
+    ${adminView()?'<button class="btn" id="cvSkip">Admin: open the chest now</button>':''}<button class="btn cv-v" data-x>${M.started?'Keep looking':"I'll find the clues!"}</button>`);
+  if(adminView())w.querySelector('#cvSkip').onclick=()=>{mysSave({lv:M.lv,started:1,found:[1,1,1]});w.remove();openChest()};
   if(!M.started){M.started=1;mysSave(M)}bindLv(w)}
 function clueSpot(i){const M=mys(),S2=STORY[M.lv],c=S2.clues[i],look=['The balloon seller','The Ferris wheel','The popcorn cart'][i];
-  if(!M.started||ST.owned.has(S2.prize)){SFX.tick();toast(ST.owned.has(S2.prize)?`${look} waves at you.`:`${look} looks busy today.`);return}
+  if(!M.started||ST.owned.has(S2.prize)&&!adminView()){SFX.tick();toast(ST.owned.has(S2.prize)?`${look} waves at you.`:`${look} looks busy today.`);return}
   if(M.found[i]){toast(`You already solved this clue: ${c.a}${unitOf(c)}`);return}
   SFX.right();
   const [w,close]=sheet(`<span class="cv-chip cv-r-x" style="align-self:center">Clue ${i+1} of 3 · ${c.where}</span><h3>A note!</h3><p>${c.q}</p>
@@ -602,8 +605,8 @@ function openChest(){const M=mys(),S2=STORY[M.lv],P=BY[S2.prize];
   const [w]=sheet(`<h3>${S2.title}</h3><p>You have all three numbers. Enter them on the lock!</p>${clueBoxes(M)}${chestSVG()}
     ${ready()?'':`<p class="small"><b>${acc()?'Pick a nickname':'Sign in with Google'} to keep the prize.</b> You can still open the chest.</p>`}<button class="btn cv-v" id="cvOpen">Open it</button>`);
   w.querySelector('#cvOpen').onclick=async()=>{w.querySelector('#cvOpen').disabled=true;SFX.clunk();await wait(300);w.querySelector('#cvChest').classList.add('opened');SFX.fanfare();
-    let saved=false;if(ready()&&!ST.owned.has(P.id)){try{await API().special(P.id,'mystery',{ans:S2.clues.map(c=>c.a)},top3(P.id));ST.owned.add(P.id);ST.fresh.add(P.id);saved=true}catch(e){console.warn(e)}}
-    await wait(900);w.remove();reveal(P,false,ready()&&!saved&&!ST.owned.has(P.id)?'The prize could not be saved just now. Open the chest again later.':'',!ready());if(page()==='map')mapState()}}
+    let saved=false;const adm=adminView();if(!adm&&ready()&&!ST.owned.has(P.id)){try{await API().special(P.id,'mystery',{ans:S2.clues.map(c=>c.a)},top3(P.id));ST.owned.add(P.id);ST.fresh.add(P.id);saved=true}catch(e){console.warn(e)}}
+    await wait(900);w.remove();reveal(P,false,!adm&&ready()&&!saved&&!ST.owned.has(P.id)?'The prize could not be saved just now. Open the chest again later.':'',!ready());if(page()==='map')mapState()}}
 
 /* ---------- sticker book ---------- */
 const mastHow=sid=>'3 stars on '+(sid==='m-prime'?'Challenge':'Hard')+' in: '+MAST[sid].map(g=>GAMES[g]?GAMES[g].title:g).join(', ');
@@ -615,8 +618,8 @@ async function bookView(){
     <div id="cvSets" class="cv"></div></div>`;
   wireGuest();bookDraw()}
 function mastReady(sid){if(!ST.stars)return null;return MAST[sid].map(g=>{const r=ST.stars.find(x=>x.game===g&&x.diff==='hard');return r?r.id:null})}
-function bookDraw(){if(!$('cvSets'))return;const own=ST.owned,list0=S,have=list0.filter(s=>own.has(s.id)).length;
-  $('cvBookN').textContent=`${have} of ${list0.length}`;$('cvBookM').style.width=(have/list0.length*100)+'%';
+function bookDraw(){if(!$('cvSets'))return;const adm=adminView(),won=ST.owned,own=adm?new Set(S.map(s=>s.id)):won,list0=S,have=list0.filter(s=>won.has(s.id)).length;
+  $('cvBookN').textContent=adm?`Admin: all ${list0.length} shown, ${have} won`:`${have} of ${list0.length}`;$('cvBookM').style.width=(have/list0.length*100)+'%';
   const sw=$('cvSwap');if(sw){sw.disabled=W().glitter<10;sw.textContent=W().glitter>=10?'Swap 10 Glitter':`${W().glitter} of 10 Glitter`;sw.onclick=swapPick}
   $('cvSets').innerHTML=SETS().map(([k,n,r])=>{const list=S.filter(s=>s.set===k),h=list.filter(s=>own.has(s.id)).length;
     let extra='';

@@ -834,6 +834,7 @@ body.playing .gbtn{display:none}
 #staffCorner .scseg{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);border-radius:10px;overflow:hidden}
 #staffCorner .scseg button{font:800 13px var(--body);color:var(--ink);background:transparent;border:0;padding:8px 2px;cursor:pointer}#staffCorner .scseg button+button{border-left:2px solid var(--ink)}
 #staffCorner .scseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#staffCorner .scseg button:focus-visible{outline:3px solid var(--violet);outline-offset:-3px}
+#admBar{gap:6px;font:800 13px var(--body)}#admBar button{font:800 13px var(--body);color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:9px;min-width:34px;padding:5px 8px;cursor:pointer}#admBar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 body.hasviewas{padding-bottom:140px}
 .hidtag{display:inline-block;margin-top:6px;font:800 12px var(--body);color:var(--ink);border:1.5px dashed var(--ink);border-radius:999px;padding:1px 9px}
 @media(max-width:600px){#staffCorner .scbox{width:206px}#staffCorner small,#staffCorner .sctitle{display:none}#staffCorner .scbox{padding:4px}body.hasviewas{padding-bottom:110px}}
@@ -888,6 +889,13 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STRANDS={rev:{name:'PSLE revision · all topics',c:'var(--sun)'},num:{name:'Number and Algebra',c:'var(--teal)'},geo:{name:'Measurement and Geometry',c:'var(--tomato)'},stat:{name:'Statistics',c:'var(--violet)'},party:{name:'Party games · play together',c:'#e0559a'}};
 const GAMES=Object.create(null),ORDER=[]; /* no prototype, so names like "constructor" are never treated as games */
 function addGame(id,g){GAMES[id]=g;ORDER.push(id)}
+/* Admin view (the owner's account, see backend.js): nothing on the site is locked. */
+function adminView(){return !!(window.ARCB&&window.ARCB.user&&window.ARCB.user.admin)}
+/* Admin only, in Solo: jump to any round or straight to the secret bonus round. A game with a jump in it is a test run, so its score is never saved. */
+function admBar(c){let e=$('admBar');if(!adminView()||c.mode!=='solo'){if(e)e.remove();return}
+  if(!e){e=document.createElement('div');e.id='admBar';e.className='row';$('gRound').closest('.gbar').after(e)}
+  e.innerHTML=`<b>Go to round</b>${Array.from({length:totalRounds(c)},(_,i)=>`<button data-r="${i}" aria-pressed="${!c.inBonus&&i===c.r}">${i+1}</button>`).join('')}${c.G.bonus?`<button data-r="b" aria-pressed="${!!c.inBonus}">Secret round</button>`:''}`;
+  e.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(ctx!==c)return;sfx.tap();c.adm=true;c.inBonus=b.dataset.r==='b';c.r=c.inBonus?totalRounds(c)-1:+b.dataset.r;if(window.MUSICREADY)playMusic(musicKey());startRound()})}
 
 /* sound: generated live, no files */
 let AC=null,muted=false;try{muted=localStorage.getItem('arcMute')==='1'}catch(e){}
@@ -1063,7 +1071,7 @@ function startRound(retry){const c=ctx;c.answered=false;c.st={};c.timers.forEach
   if(!retry){c.seed=c.seedBase!==undefined?(c.seedBase+Math.imul(c.r+1,2654435761))>>>0:Math.floor(Math.random()*4294967296);c.try=1;c.keep={};c.hint=0}
   ['gq','gb','gf'].forEach(i=>$(i).innerHTML='');const T=totalRounds(c);
   const who=c.mode==='pass'?` · ${esc(c.players[c.r%c.players.length].name)}'s turn`:'';
-  streakPill();$('gRound').innerHTML=c.inBonus?`🎁 Secret bonus round${c.try===2?' · second try':''}`:`Round ${c.r+1} of ${T}${who}${c.try===2?' · second try':''}`;
+  admBar(c);streakPill();$('gRound').innerHTML=c.inBonus?`🎁 Secret bonus round${c.try===2?' · second try':''}`:`Round ${c.r+1} of ${T}${who}${c.try===2?' · second try':''}`;
   const eff=(r)=>c.G.sec?r:effR(r,c.G.rounds,c.level),rr=c.mode==='pass'?eff(passR(Math.floor(c.r/c.players.length),c.per,c.G.rounds)):eff(c.r);c.rr=rr;
   const real=Math.random;Math.random=mulberry(c.seed);try{if(c.inBonus)c.G.bonus(api);else c.G.round(api,rr)}finally{Math.random=real}
   if(c.mode==='pass')$('gq').insertAdjacentHTML('afterbegin',`<p class="turn">${esc(c.players[c.r%c.players.length].name)}, it's your turn!</p>`);
@@ -1071,9 +1079,9 @@ function startRound(retry){const c=ctx;c.answered=false;c.st={};c.timers.forEach
   renderScore();document.body.classList.add('playing');if(!retry)fitView()}
 function fitView(){requestAnimationFrame(()=>{const st=$('gStage');if(!st)return;const r=st.getBoundingClientRect();if(r.bottom>innerHeight||r.top<0)window.scrollTo({top:Math.max(0,r.top+scrollY-(innerWidth<600?44:24)),behavior:calm?'auto':'smooth'})})}
 function finish(){document.body.classList.remove('playing');const c=ctx;if(c.inBonus&&window.MUSICREADY)playMusic(musicKey());qubi('gQ','party','Game over! Great playing!',true);
-  if(c.mode==='solo'){const max=c.G.rounds*10,p=c.score/max,st=p>=.9?3:p>=.6?2:p>=.3?1:0;setBest(c.id,st);if(st>=2){sfx.win();if(!c.G.calmEnd)confetti(180,true)}setTimeout(()=>arcReport(c.id,c.score,{stars:st,mode:'solo'}),60);  /* calmEnd: a game can ask for a quiet results page, without confetti */
+  if(c.mode==='solo'){const max=c.G.rounds*10,p=c.score/max,st=p>=.9?3:p>=.6?2:p>=.3?1:0;{const e=$('admBar');if(e)e.remove()}if(!c.adm)setBest(c.id,st);if(st>=2){sfx.win();if(!c.G.calmEnd)confetti(180,true)}if(!c.adm)setTimeout(()=>arcReport(c.id,c.score,{stars:st,mode:'solo'}),60);  /* calmEnd: a game can ask for a quiet results page, without confetti */
     $('gStage').innerHTML=`<div class="end"><span class="tag">Game complete</span><div class="stars" aria-label="${st} out of 3 stars">${starStr(st)}</div>
-      <h3>You scored ${c.score} out of ${max}</h3>${c.inBonus?`<p style="margin:0;font-weight:800">🎁 ${c.bonusOk?'You found the secret bonus round and solved it. Legend!':'You found the secret bonus round! Read the working and try to unlock it again.'}</p>`:''}${c.log&&c.log[0]?`<div class="glog"><b>Round by round</b><ul>${c.log[0].map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}<p style="margin:0;color:var(--muted)">${st===3?'Outstanding! You have mastered this topic.':st===2?'Great work! One more game to get all three stars?':'Good effort. Read the working in each round, then try again.'}</p>${c.G.endExtra?c.G.endExtra(c):'' /* a game can add its own reward, e.g. Drone Dive's music video */}
+      <h3>You scored ${c.score} out of ${max}</h3>${c.adm?'<p style="margin:0"><b>Admin test run.</b> You jumped between rounds, so this score was not saved.</p>':''}${c.inBonus?`<p style="margin:0;font-weight:800">🎁 ${c.bonusOk?'You found the secret bonus round and solved it. Legend!':'You found the secret bonus round! Read the working and try to unlock it again.'}</p>`:''}${c.log&&c.log[0]?`<div class="glog"><b>Round by round</b><ul>${c.log[0].map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}<p style="margin:0;color:var(--muted)">${st===3?'Outstanding! You have mastered this topic.':st===2?'Great work! One more game to get all three stars?':'Good effort. Read the working in each round, then try again.'}</p>${c.G.endExtra?c.G.endExtra(c):'' /* a game can add its own reward, e.g. Drone Dive's music video */}
       <div class="row"><button class="btn primary" id="again">Play again</button><button class="btn" id="again2">Change settings</button><a class="btn" href="${homeHref()}" style="text-decoration:none;display:inline-flex;align-items:center">Choose another game</a></div></div>`;
     $('again').onclick=()=>playGame(c.id,{go:true});$('again2').onclick=()=>playGame(c.id);return}
   if(c.mode==='online'){c.finished=true;try{localStorage.removeItem(OLRES)}catch(e){}onlineReport(true);onlineEnd();if(!olMeScr())setTimeout(()=>arcReport(c.id,c.score,{mode:'online'}),60);return}
@@ -1967,9 +1975,9 @@ function vaultRules(mode){const race=mode!=='solo',who=mode==='bot'?'You and Rob
       ${race?`<li><b>Fair start:</b> a coin toss decides who goes first. Each player has their own bronze, silver and gold vault, the same number of steps away. Two more vaults sit exactly halfway: race for those!</li><li><b>Goal:</b> reach <b>400 gold</b>. If the player who went first gets there, the other player gets <b>one last turn</b> so you both have the same number of turns. Most gold wins. If every vault is opened or jammed first, whoever has more gold wins.</li><li><b>Tip:</b> a nearby bronze vault is quick, but a gold vault further away is worth three times as much!</li>`
         :`<li><b>Goal:</b> each level has a gold target shown at the top. Reach it to go to the next level. You keep all your gold, but the next target is higher and the vaults get harder. Clear all <b>10 levels</b> to crack the bank and win!</li><li><b>Game over</b> when too many vaults are jammed and there isn\u2019t enough gold left to reach the target. There is no time limit, so take care with each number!</li>`}
     </ol></div></div>`}
-function vaultGame(stage,mode){
+function vaultGame(stage,mode,from=1){  /* from: Admin view can start at any level; that score is not saved */
   const W=15,H=11,T=34,race=mode!=='solo';
-  const S={mode,level:1,gold0:0,players:[],turn:0,steps:0,busy:false,map:null,vaults:[],target:0,over:false};VG=S;
+  const S={mode,level:from,gold0:0,players:[],turn:0,steps:0,busy:false,map:null,vaults:[],target:0,over:false};VG=S;
   const P=(name,col,bot)=>({name,col,bot,gold:0,x:1,y:1});
   if(mode==='solo')S.players=[P('You','#ff8a3d')];
   else S.players=[P(PASS&&PASS[0]?PASS[0]:'Player 1','#ff8a3d'),mode==='bot'?P('Robo','#9aa6b8',true):P(PASS&&PASS[1]?PASS[1]:'Player 2','#5fa8ff')];
@@ -2037,11 +2045,11 @@ function vaultGame(stage,mode){
       b.onclick=()=>{if(c===q.N){b.classList.add('ok')}else{b.classList.add('no');b.disabled=true}result(c===q.N,`That card reads ${fmt(c)}.`)};$('vCh').appendChild(b)})}
   function endIfNeeded(){if(S.over)return;if(race)endTurn();else{$('vmPanel').innerHTML='';S.busy=false}}
   function checkSolo(){const p=S.players[0],left=S.vaults.filter(v=>v.state==='shut').reduce((a,v)=>a+v.val,0);
-    if(p.gold>=S.target&&S.level>=MAXL){S.over=true;S.busy=true;try{localStorage.setItem('vmBest',MAXL)}catch(e){}sfx.win&&sfx.win();
-      setTimeout(()=>{overlay(`<span class="tag">All ${MAXL} levels cleared!</span><h3>You cracked the bank!</h3><p>You opened your way through every level and finished with <b>${p.gold} gold</b>. You are a Vault Cracker champion!</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)},true);arcReport('p5-vault',p.gold,{mode:'solo'})},900);return}
+    if(p.gold>=S.target&&S.level>=MAXL){S.over=true;S.busy=true;if(from===1)try{localStorage.setItem('vmBest',MAXL)}catch(e){}sfx.win&&sfx.win();
+      setTimeout(()=>{overlay(`<span class="tag">All ${MAXL} levels cleared!</span><h3>You cracked the bank!</h3><p>You opened your way through every level and finished with <b>${p.gold} gold</b>. You are a Vault Cracker champion!</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)},true);if(from===1)arcReport('p5-vault',p.gold,{mode:'solo'})},900);return}
     if(p.gold>=S.target){S.busy=true;setTimeout(()=>overlay(`<span class="tag">Level ${S.level} cleared!</span><h3>${p.gold} gold</h3><p>You kept all your gold. The next level has more vaults, tougher numbers and a higher goal.</p><button class="btn primary" id="vmNext">Go to level ${S.level+1}</button>`,()=>{$('vmNext').onclick=()=>{S.level++;$('vmOver').hidden=true;$('vmPanel').innerHTML='';S.busy=false;newMap();draw()}},true),900);return}
-    if(p.gold+left<S.target){S.over=true;let best=0;try{best=+localStorage.getItem('vmBest')||0;if(S.level>best)localStorage.setItem('vmBest',S.level)}catch(e){}
-      setTimeout(()=>{overlay(`<span class="tag">Game over</span><h3>You reached level ${S.level}</h3><p>Not enough gold is left in the shut vaults to reach ${S.target}. You finished with <b>${p.gold} gold</b>.${best&&best>S.level?` Your best is level ${best}.`:''}</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)});arcReport('p5-vault',p.gold,{mode:'solo'})},1500)}}
+    if(p.gold+left<S.target){S.over=true;let best=0;try{best=+localStorage.getItem('vmBest')||0;if(from===1&&S.level>best)localStorage.setItem('vmBest',S.level)}catch(e){}
+      setTimeout(()=>{overlay(`<span class="tag">Game over</span><h3>You reached level ${S.level}</h3><p>Not enough gold is left in the shut vaults to reach ${S.target}. You finished with <b>${p.gold} gold</b>.${best&&best>S.level?` Your best is level ${best}.`:''}</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)});if(from===1)arcReport('p5-vault',p.gold,{mode:'solo'})},1500)}}
   function finishRace(){S.over=true;const [a,b]=S.players,w=a.gold===b.gold?null:a.gold>b.gold?a:b;hud();
     setTimeout(()=>overlay(`<span class="tag">Race over</span><h3>${w?esc(w.name)+' wins!':'It’s a draw!'}</h3><ol class="board">${[...S.players].sort((x,y)=>y.gold-x.gold).map(p=>`<li><b>${esc(p.name)}</b><span>${p.gold} gold</span></li>`).join('')}</ol><button class="btn primary" id="vmAgain">Rematch</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)},w&&!w.bot),1300)}
   function overlay(html,wire,party){const o=$('vmOver');o.innerHTML=`<div class="end">${html}</div>`;o.hidden=false;wire();if(party){sfx.win();confetti(160,true);qubi('gQ','party','What a haul!',true)}}
@@ -2066,8 +2074,9 @@ addGame('p5-vault',{level:'P5',strand:'num',glyph:'7',title:'Vault Cracker',topi
    stage.innerHTML=`<div class="end"><span class="tag">${mode==='solo'?'Solo levels':'Race to 400 gold'}</span><h3>${mode==='solo'?'Collect enough gold to reach the next level':'First to 400 gold wins'}</h3>
      ${vaultRules(mode)}
      ${mode==='pass'?`<div class="row">${[0,1].map(i=>`<label class="row"><b>Player ${i+1}</b><input class="num" style="width:10em" maxlength="14" id="vmN${i}" value="${esc(PASS[i])}"></label>`).join('')}</div>`:''}
+     ${mode==='solo'&&adminView()?`<label class="row"><b>Admin: start at level</b><select class="num" id="vmFrom">${Array.from({length:10},(_,i)=>`<option>${i+1}</option>`).join('')}</select><small>Scores are saved only from level 1.</small></label>`:''}
      <button class="btn primary" id="vmStart">Start</button></div>`;
-   $('vmStart').onclick=()=>{if(mode==='pass')PASS=[0,1].map(i=>{const v=$('vmN'+i).value.trim().slice(0,14);return isBadNick(v)?`Player ${i+1}`:v||`Player ${i+1}`});sfx.tap();vaultGame(stage,mode)}}});
+   $('vmStart').onclick=()=>{if(mode==='pass')PASS=[0,1].map(i=>{const v=$('vmN'+i).value.trim().slice(0,14);return isBadNick(v)?`Player ${i+1}`:v||`Player ${i+1}`});sfx.tap();vaultGame(stage,mode,$('vmFrom')?+$('vmFrom').value:1)}}});
 
 /* P5-2. Operation Order — Order of operations and brackets */
 function exStep(t){let l=0,r=t.length-1;const lp=t.findIndex(x=>x.lp);if(lp>=0){l=lp+1;r=t.findIndex(x=>x.rp)-1}
@@ -8553,27 +8562,28 @@ function mvSave(c){const M=c.mv,d=mvGet();if(M.done)return d;M.done=true;if(M.fr
   if(M.key!==mvKey()){if(MVS[d.n]!==M.V){M.lost=true;return d}M.a=[...M.a].map((z,i)=>z==='1'||d.a[i]==='1'?'1':'0').join('')}
   if(mvOnes(M.a)===8){d.n++;d.a='00000000';M.full=true}else d.a=M.a;mvPut(d);return d}
 const mvPoster=V=>`<img src="${V.still}" alt="" width="640" height="360" loading="lazy">`;
-function mvWall(){const d=mvGet(),st=mvStaff(),left=MVN-d.n,h=mvOnes(d.a);return `<div class="mvwall tmap-nozoom" id="mvWall"><h4><span>My music videos</span><span>${d.n} of ${MVN}</span></h4>${st&&left?`<p style="margin:0">${window.MVALL?'Preview':mvUser().admin?'Admin view':'Teacher view'}: all ${MVN} are open for you. Pupils unlock them one at a time.</p>`:''}
+function mvWall(){const d=mvGet(),st=mvStaff(),left=MVN-d.n,h=mvOnes(d.a);return `<div class="mvwall tmap-nozoom" id="mvWall"><h4><span>My music videos</span><span>${d.n} of ${MVN}</span></h4>${st&&left?`<p style="margin:0">${window.MVALL?'Preview':mvUser().admin?'Admin view':'Teacher view'}: all ${MVN} videos${adminView()?' and their stickers':''} are open for you. Pupils unlock them one at a time.</p>`:''}
   <div class="mvposts">${MVS.map((V,i)=>{const full=i<d.n||st;return full||i===d.n&&h?`<button class="mvpost" data-mv="${V.id}" aria-label="Play ${full?'':'the first part of '}${V.title}">${mvPoster(V)}<i class="pl" aria-hidden="true" style="font-style:normal">▶</i><span><b>${V.title}</b><small>${full?MVKNOW[V.id]:`${h} of 8 photos found`}</small></span></button>`:''}).join('')}</div>
-  ${left?`<p style="margin:0">${left} more to unlock. Each one needs all 8 of its photos.</p>`:''}<ul class="mvrw">${mvStk(d)}${mvStar(d)}</ul></div>`}
+  ${left&&!adminView()?`<p style="margin:0">${left} more to unlock. Each one needs all 8 of its photos.</p>`:''}<ul class="mvrw">${mvStk(d)}${mvStar(d)}</ul></div>`}
 /* one box with the sticker of every video, in the order of the videos. Rise and Fall (Agent Qubi) and Every Answer Leads to You (Duet on the Curve) are rare, the others are commons */
 const mvSign='Prizes are kept in a Google account. Games played as a guest do not count, so sign in before you play.';
 let MVST='';const mvOwn=sid=>!!window.FILMST&&FILMST.own.has(sid);
 function mvStk(d){if(!window.FILMV)return '';const n=FILMV.filter(f=>mvOwn(f[0])).length,due=d.n>n;
   return `<li class="mvst" id="mvSt"><b>My video stickers <span>${n} of ${MVN}</span></b><p>${due&&!mvUser()?mvSign:due&&MVST||(n?'Tap a sticker to see it bigger.':'Each music video you unlock wins its own sticker.')}</p>
-   <div class="mvsg">${FILMV.map(([id,name,,film],i)=>{const h=mvOwn(id),art=window.filmStickerArt(id).replace('viewBox="-4 -4 108 108"','viewBox="11 -4.200 78 108.400"'),in_=`${art}<span>${h||i<d.n?name:`Video ${i+1}`}</span>${film?'<i>Rare</i>':''}`;
+   <div class="mvsg">${FILMV.map(([id,name,,film],i)=>{const h=adminView()||mvOwn(id),art=window.filmStickerArt(id).replace('viewBox="-4 -4 108 108"','viewBox="11 -4.200 78 108.400"'),in_=`${art}<span>${h||i<d.n?name:`Video ${i+1}`}</span>${film?'<i>Rare</i>':''}`;
      return h?`<button data-mvag="${id}" aria-label="See ${name} bigger">${in_}</button>`:`<div class="no">${in_}</div>`}).join('')}</div></li>`}
 /* all 8 videos: the sticker and the tokens */
 const MVPAY=20;
 function mvStar(d){const art=window.filmStickerArt?window.filmStickerArt('mv-star'):'',u=mvUser(),won=d.n>=MVN,h=mvOwn('mv-star');
-  return `<li class="${won?'':'no'}" id="mvStk"><span>${art}</span><div><b>Music Video Star sticker and ${MVPAY} tokens</b><p>${!won?`Unlock all ${MVN} videos to win both.`:h?'You have both. You can spend tokens at the Sticker Carnival.':!u?mvSign:MVST||'Your prizes are on their way.'}</p>
+  return `<li class="${won||adminView()?'':'no'}" id="mvStk"><span>${art}</span><div><b>Music Video Star sticker and ${MVPAY} tokens</b><p>${!won?`Unlock all ${MVN} videos to win both.`:h?'You have both. You can spend tokens at the Sticker Carnival.':!u?mvSign:MVST||'Your prizes are on their way.'}</p>
    ${!won?'':h?'<a class="btn sm" href="#carnival">Go to the Sticker Carnival</a><a class="btn sm" href="#carnival/book">See my sticker book</a>':u?'<button class="btn sm" data-mvclaim>Get my prizes</button>':''}</div></li>`}
 function mvRedraw(){const e=$('mvWall'),n=$('mvCnt');if(e)e.outerHTML=mvWall();if(n)n.textContent=`${mvGet().n} of ${MVN}`}
 /* the end screen */
-function mvEnd(c){const M=mvState(c),pass=c.mode==='pass',d=mvSave(c),V=M.V,h=mvOnes(M.a),nw=h-mvOnes(M.was),all=M.full&&d.n>=MVN,left=8-h;
+function mvEnd(c){const M=mvState(c),pass=c.mode==='pass',d=c.adm?mvGet():mvSave(c),V=M.V,h=mvOnes(M.a),nw=h-mvOnes(M.was),all=M.full&&d.n>=MVN,left=8-h;
   const more=pass?'':`<details class="mvmore" ${all?'open':''}><summary>My music videos and prizes <span id="mvCnt">${d.n} of ${MVN}</span></summary>${mvWall()}</details>`;
   const box=(small,p,btn)=>`<div class="mvres ok tmap-nozoom" id="mvEnd"><button class="mvth" data-mvgo aria-label="${btn}: ${V.title}">${mvPoster(V)}</button><div><small>${small}</small><h4>${V.title}</h4><p>${p}</p><button class="btn primary" data-mvgo>▶ ${btn}</button></div>${M.full||M.free?'':`<div class="mvstrip">${mvSlots(M)}</div>`}</div>`;
   if(pass)return '<p>To collect photos for Qubi’s music videos, play Solo, vs Robot or in an online room.</p>';
+  if(adminView()&&!M.full&&!M.free)return box('Admin view: the full video is open',`${MVKNOW[V.id]}. A pupil with this result has ${h} of 8 photos.`,'Play the full music video')+more;
   if(M.free)return box('You have unlocked every music video',MVKNOW[V.id],'Play the music video')+more;
   if(M.full)return box(all?`You unlocked all ${MVN} music videos!`:'All 8 photos found. You unlocked the full video!',MVKNOW[V.id],'Play the full music video')+more;
   if(!M.shots||M.lost)return `<div class="mvres no" id="mvEnd"><h4>No new photos this time</h4><p>${M.lost?'You signed in during the game, and your account is on another video. Your next game will count.':`Every flight you solve takes a photo for “${V.title}”.`}</p></div>${more}`;
@@ -9370,7 +9380,7 @@ function rqPartHTML(p,j,n){const lb=n>1?`<b class="rqlb">(${'abcd'[j]})</b>`:'';
   else if(p.type==='tfn')inp=`<table class="rqt rqtfn"><tr><th>Statement</th><th>True</th><th>False</th><th>Not possible to tell</th></tr>${p.rows.map((r,k)=>`<tr><td>${r[0]}</td>${[0,1,2].map(c=>`<td><button class="tf" data-r="${k}" data-c="${c}" aria-label="${['True','False','Not possible to tell'][c]}" aria-pressed="false"></button></td>`).join('')}</tr>`).join('')}</table><div class="row"><button class="btn primary rqchk">Check</button></div>`;
   return `<div class="rqpart" id="rqP${j}" data-j="${j}">${qq}${p.q||n>1?'':''}<div class="rqarea">${inp}</div><div class="rqfb" aria-live="polite"></div></div>`}
 
-function rqActivate(j){const q=RQ.list[RQ.i].q;RQ.part=j;q.parts.forEach((p,k)=>{const el=$('rqP'+k);el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j);el.querySelectorAll('button,input').forEach(b=>{if(b.closest('.rqfb'))return;if(p.got!==null)return;b.disabled=k!==j||b.dataset.dead==='1'})});
+function rqActivate(j){const q=RQ.list[RQ.i].q;RQ.part=j;q.parts.forEach((p,k)=>{const el=$('rqP'+k);el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j&&!adminView());el.querySelectorAll('button,input').forEach(b=>{if(b.closest('.rqfb'))return;if(p.got!==null)return;b.disabled=(!adminView()&&k!==j)||b.dataset.dead==='1'})});
   const el=$('rqP'+j);if(el){const i=el.querySelector('input');if(i&&!('ontouchstart' in window))i.focus({preventScroll:true});RQ.input=i||null;if(j>0)el.scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})}}
 
 function rqParse(s){s=String(s).trim().replace(/[$,°%]/g,'').replace(/\s*(cm²|cm³|cm|m²|m|kg|g|ℓ|l|ml|min|h|km)$/i,'').replace(/−/g,'-').trim();let m;
@@ -10222,11 +10232,15 @@ const HWTIP={whole:'Brackets first, then × and ÷ from left to right, then + an
   pat:'Find the repeating group or the amount added each time. Test your rule on Figure 1.',
   word:'Draw before-and-after bars. When one person gives to another, the difference changes by TWICE the amount.',
   ratio:'Ratio is only about the things named in it. Average × number = total: work with totals.'};
-function hwLoad(){let s=null;try{s=JSON.parse(localStorage.getItem('hwTycoon'))}catch(e){}if(!s||typeof s!=='object')s={};s.coins=Math.max(0,+s.coins||0);s.st=s.st&&typeof s.st==='object'?s.st:{};
-  HWSTALL.forEach(x=>{const o=s.st[x.t]=s.st[x.t]&&typeof s.st[x.t]==='object'?s.st[x.t]:{};o.lv=Math.min(5,Math.max(1,Math.round(+o.lv||1)));o.g=+o.g||0;o.m=+o.m||0});
+/* Admin view keeps its own hawker centre: every stall starts at the top level and can be set to any level. The pupil save is not touched. */
+const hwKey=()=>adminView()?'hwTycoonAdmin':'hwTycoon';
+function hwLoad(){const top=adminView()?5:1;let s=null;try{s=JSON.parse(localStorage.getItem(hwKey()))}catch(e){}if(!s||typeof s!=='object')s={};s.coins=Math.max(0,+s.coins||0);s.st=s.st&&typeof s.st==='object'?s.st:{};
+  HWSTALL.forEach(x=>{const o=s.st[x.t]=s.st[x.t]&&typeof s.st[x.t]==='object'?s.st[x.t]:{};o.lv=Math.min(5,Math.max(1,Math.round(+o.lv||top)));o.g=+o.g||0;o.m=+o.m||0});
   s.insp=s.insp&&typeof s.insp==='object'?s.insp:{p:0,n:0};s.served=+s.served||0;s.name=typeof s.name==='string'?s.name.slice(0,14):'';s.seen=s.seen?1:(s.served?1:0);return s}
 let HWS=hwLoad(),HW=null;
-const hwSave=()=>{try{localStorage.setItem('hwTycoon',JSON.stringify(HWS))}catch(e){}};
+/* the account arrives a moment after the page: draw the hawker centre again if it is already open */
+addEventListener('arcb-auth',()=>{if(document.querySelector('.hwhome'))hwHome()});
+const hwSave=()=>{try{localStorage.setItem(hwKey(),JSON.stringify(HWS))}catch(e){}};
 const hwGrade=()=>{const {p,n}=HWS.insp;if(!n)return '–';const r=p/n;return r>=.8?'A':r>=.6?'B':r>=.4?'C':'D'};
 const hwStall=t=>HWSTALL.find(s=>s.t===t);
 const hwMoney=n=>`🪙 ${fmtN(Math.round(n))}`;
@@ -10271,7 +10285,7 @@ function hwIntro(stage){stage=stage||$('gStage');hwStop();rqCalcShow(false);docu
     <p class="howeg"><b>Example:</b> at the Kopi Corner a customer says <i>"5 kopi and 1 teh, please. Here's $10."</i> You work out the change to give.</p>
     <label class="hwname1"><span>Your name for the signboard</span><input id="hwNameIn" maxlength="14" placeholder="e.g. Zac" value="${hwEsc(hwName())}"></label><small id="hwNameErr" class="hwnameerr"></small>
     <button class="btn primary" id="howGo">Open my hawker centre ▶</button></div>`;
-  const go=()=>{const v=$('hwNameIn').value.trim().replace(/\s+/g,' ').slice(0,14);if(v&&typeof isBadNick==='function'&&isBadNick(v)){$('hwNameErr').textContent='Please choose a kinder name.';return}HWS.name=v;HWS.seen=1;hwSave();sfx.ok();hwHome(stage)};
+  const go=()=>{const v=$('hwNameIn').value.trim().replace(/\s+/g,' ').slice(0,14);if(v&&typeof isBadNick==='function'&&isBadNick(v)){$('hwNameErr').textContent='Please choose a kinder name.';return}HWS=hwLoad();HWS.name=v;HWS.seen=1;hwSave();sfx.ok();hwHome(stage)};
   $('howGo').onclick=go;$('hwNameIn').onkeydown=e=>{if(e.key==='Enter')go()};qubi('gQ','wave','Read the rules first!',true);if(typeof fitView==='function')fitView()}
 
 /* ---------- home: the hawker centre ---------- */
@@ -10280,7 +10294,7 @@ function hwHome(stage){stage=stage||$('gStage');hwStop();rqCalcShow(false);docum
   const stalls=HWSTALL.map(s=>{const o=HWS.st[s.t],pc=o.m?Math.round(o.g/o.m*100):null,cost=HWUP[o.lv]||0,can=HWS.coins>=cost;
     return `<div class="hwstall l${o.lv}"><button class="hwserve" data-t="${s.t}" aria-label="Open ${s.n}: ${HWT[s.t]}"><span class="hwic" aria-hidden="true">${s.i}</span>${HWDECO[o.lv]?`<span class="hwdeco" aria-hidden="true">${HWDECO[o.lv]}</span>`:''}<b>${s.n}</b><small>${HWT[s.t]}</small>
       <span class="hwlv" title="Level ${o.lv}: ${HWLVN[o.lv]}">${lvStars(o.lv)}</span><small class="hwlvn">${HWLVN[o.lv]}${pc===null?'':` · ${pc}% correct`}</small></button>
-      ${o.lv<5?`<button class="hwup ${can?'can':''}" data-up="${s.t}" aria-label="Upgrade ${s.n}">⬆ Upgrade · 🪙${cost}</button>`:'<span class="hwgold">🏅 Top level</span>'}</div>`}).join('');
+      ${adminView()?`<label class="hwgold">Level <select class="num" data-lv="${s.t}" aria-label="Level of ${s.n}">${[1,2,3,4,5].map(l=>`<option ${l===o.lv?'selected':''}>${l}</option>`).join('')}</select></label>`:o.lv<5?`<button class="hwup ${can?'can':''}" data-up="${s.t}" aria-label="Upgrade ${s.n}">⬆ Upgrade · 🪙${cost}</button>`:'<span class="hwgold">🏅 Top level</span>'}</div>`}).join('');
   const rush=Object.entries(HWMODES).map(([k,m])=>`<button class="hwmode" data-m="${k}"><span aria-hidden="true">${m.i}</span><b>${m.n}</b><small>${m.sub}</small></button>`).join('');
   stage.innerHTML=`<div class="hwhome rqhome"><div class="hwsign"><div class="hwbanner">🏮 ${hwOwn()} Hawker Centre 🏮</div>
       <div class="hwstats"><span class="pill">${hwMoney(HWS.coins)}</span><span class="pill" title="Hygiene grade from inspections">🧼 Hygiene ${hwGrade()}</span><span class="pill">🍽️ ${fmtN(HWS.served)} served</span></div></div>
@@ -10293,6 +10307,7 @@ function hwHome(stage){stage=stage||$('gStage');hwStop();rqCalcShow(false);docum
   stage.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{sfx.pop();hwGo('stall',b.dataset.t)});
   stage.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sfx.pop();hwGo(b.dataset.m)});
   $('hwHowBtn').onclick=()=>{sfx.tap();hwIntro(stage)};$('hwRename').onclick=()=>{sfx.tap();hwIntro(stage)};
+  stage.querySelectorAll('[data-lv]').forEach(b=>b.onchange=()=>{HWS.st[b.dataset.lv].lv=+b.value;hwSave();hwHome(stage)});
   stage.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{sfx.tap();hwUpPop(stage,b.dataset.up)});
   qubi('gQ','wave',HWS.served?'Welcome back, boss!':'Customers are waiting!',true)}
 
@@ -10352,9 +10367,9 @@ function hwReact(state,it){const c=$('hwCust'),b=$('hwBub'),pl=$('hwPlate');if(!
   c.classList.remove('hwwalk','hwhop','hwshake');void c.offsetWidth;c.classList.add(state==='miss1'||state==='miss2'||state==='sent'?'hwshake':'hwhop');
   if(pl&&(state==='served'||state==='half')){pl.textContent=hwStall(it.gen.t).i;pl.classList.add('served');pl.title=it.dish||''}}
 function hwPartHTML(p,j,n){let h=rqPartHTML(p,j,n);if(p.type==='choice')h=h.replace(/<div class="choices one rqch">/,'<div class="choices one rqch hwch">');return h}
-function hwActivate(q,j){q.parts.forEach((p,k)=>{const el=$('rqP'+k);if(!el)return;el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j);
-    if(k>j&&!el.querySelector('.hwlock'))el.insertAdjacentHTML('afterbegin','<span class="hwlock">🔒 Finish the part above first</span>');if(k<=j){const l=el.querySelector('.hwlock');if(l)l.remove()}
-    el.querySelectorAll('.rqarea button,.rqarea input').forEach(b=>{if(p.got!==null)return;b.disabled=k!==j||b.dataset.dead==='1'})});
+function hwActivate(q,j){const open=adminView();q.parts.forEach((p,k)=>{const el=$('rqP'+k);if(!el)return;el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j&&!open);
+    if(!open&&k>j&&!el.querySelector('.hwlock'))el.insertAdjacentHTML('afterbegin','<span class="hwlock">🔒 Finish the part above first</span>');if(k<=j){const l=el.querySelector('.hwlock');if(l)l.remove()}
+    el.querySelectorAll('.rqarea button,.rqarea input').forEach(b=>{if(p.got!==null)return;b.disabled=(!adminView()&&k!==j)||b.dataset.dead==='1'})});
   const el=$('rqP'+j);if(el){const i=el.querySelector('input');if(i&&!('ontouchstart' in window))i.focus({preventScroll:true});HW.input=i||null;if(j>0)el.scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})}}
 function hwShowAns(p){if(p.type==='num'&&p.pre==='$')return $m(p.v);if(p.type==='num'&&p.pre&&p.pre!=='$')return p.pre+(p.show||fmtN(p.v));return rqShowAns(p)}
 /* why a typed answer is wrong: listed traps first, then common slips */
@@ -10424,7 +10439,7 @@ function hwReport(){hwStop();rqCalcShow(false);document.body.classList.remove('p
     <div class="hwsum"><div><small>Coins earned</small><b>${hwMoney(HW.coins)}</b></div><div><small>Coins in the bank</small><b>${hwMoney(HWS.coins)}</b></div>${HW.inspLog.length?`<div><small>Inspection</small><b>${HW.inspLog.every(Boolean)?'Passed 🧼':'Failed 🧽'}</b></div>`:''}${HW.exam?`<div><small>Time</small><b>${mmss(secs*1000)}</b><small>of ${HWMODES[HW.mode].exam} min</small></div>`:''}</div>
     <h4>Marks by topic</h4><div class="rqcols">${tops.map(o=>`<div class="rqrow"><span>${hwStall(o.t).i} ${HWT[o.t]}</span>${bar(o.g,o.m)}<b>${fmtN(o.g)}/${o.m}</b></div>`).join('')}</div>
     ${weak.length?`<div class="rqweak"><h4>Tips from Qubi</h4><ul>${weak.map(o=>`<li><b>${HWT[o.t]}:</b> ${HWTIP[o.t]}</li>`).join('')}</ul></div>`:'<p>Every topic above 75%. Try an Exam Day or upgrade a stall to bring in VIP customers!</p>'}
-    ${HWS.coins>=Math.min(...HWSTALL.map(s=>HWS.st[s.t].lv<5?HWUP[HWS.st[s.t].lv]:1e9))?'<p class="hwtipup">⬆ You have enough coins to upgrade a stall!</p>':''}
+    ${!adminView()&&HWS.coins>=Math.min(...HWSTALL.map(s=>HWS.st[s.t].lv<5?HWUP[HWS.st[s.t].lv]:1e9))?'<p class="hwtipup">⬆ You have enough coins to upgrade a stall!</p>':''}
     <div class="row"><button class="btn primary" id="hwAgain">Serve again</button><button class="btn" id="hwHome">Back to the hawker centre</button></div></div>`;
   $('hwAgain').onclick=()=>{sfx.tap();hwGo(HW.mode,HW.topic)};$('hwHome').onclick=()=>{sfx.tap();hwHome()};
   if(stars>=2){sfx.win();if(!calm)confetti(140,true)}qubi('gQ','party',stars>=2?'What a service!':'Every order makes you better!',true);window.scrollTo({top:0,behavior:calm?'auto':'smooth'})}
@@ -10993,11 +11008,13 @@ const W=()=>ST.w||{tokens:0,glitter:0,goesToday:0,free:{}};
 const top3=extra=>[...ST.owned,...(extra?[extra]:[])].filter(x=>BY[x]).sort((a,b)=>RANK[BY[b].r]-RANK[BY[a].r]||S.indexOf(BY[a])-S.indexOf(BY[b])).slice(0,3);
 /* free practice go: only during Qubi's tour, once per booth */
 let freeKind=null;
-const isFree=b=>ready()&&freeKind===b&&!!ST.w&&!(ST.w.free||{})[b];
-const canPay=()=>ready()&&!!ST.w&&W().tokens>=COST&&W().goesToday<GOES;
+const isFree=b=>!adminView()&&ready()&&freeKind===b&&!!ST.w&&!(ST.w.free||{})[b];
+const canPay=()=>adminView()||ready()&&!!ST.w&&W().tokens>=COST&&W().goesToday<GOES;
 const canGo=b=>isFree(b)||canPay();
 /* one go: the server stamps the time, the time picks the sticker, then the prize is saved (new sticker, or 1 Glitter if it's a repeat) */
-async function spend(booth){const free=isFree(booth);if(!free&&!canPay())return null;
+async function spend(booth){
+  if(adminView())return {s:BY[pickSid(Date.now())],dup:false};  /* Admin view: a test go. Unlimited, no tokens, nothing saved */
+  const free=isFree(booth);if(!free&&!canPay())return null;
   let g;try{g=await API().go(booth,free)}catch(e){console.warn(e);toast('Could not reach the carnival. Check your internet and try again.');await reWallet();return null}
   if(g.err){await reWallet();return null}
   if(free)freeKind=null;
@@ -11012,7 +11029,7 @@ async function pendingPrizes(){if(!ready())return;let p=[];try{p=await API().pen
 /* ---------- page shell ---------- */
 const V=()=>$('view');
 function walletHTML(){const w=W();return `<span class="cv-wallet" title="Your tokens and Glitter"><span class="cv-pill" id="cvTok">${TOKEN}${w.tokens}</span><span class="cv-pill" id="cvGl">${GLITTER}${w.glitter}</span></span>`}
-const goesHTML=()=>`<span class="cv-goes">Goes today: ${Math.min(GOES,W().goesToday)} of ${GOES}</span>`;
+const goesHTML=()=>adminView()?'<span class="cv-goes">Admin: unlimited test goes</span>':`<span class="cv-goes">Goes today: ${Math.min(GOES,W().goesToday)} of ${GOES}</span>`;
 function refreshWallet(){document.querySelectorAll('.cv-wallet').forEach(x=>x.outerHTML=walletHTML());document.querySelectorAll('.cv-goes').forEach(x=>x.outerHTML=goesHTML())}
 function bump(id){const e=$(id);if(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
 function guestBar(){if(!window.ARCB)return `<div class="cv-note">The carnival saves tokens and stickers on the class website only.</div>`;
@@ -11021,7 +11038,7 @@ function guestBar(){if(!window.ARCB)return `<div class="cv-note">The carnival sa
 function wireGuest(){const a=$('cvSign');if(a)a.onclick=()=>playerPrompt(()=>carnivalRoute(location.hash.slice(1)));const b=$('cvNick');if(b)b.onclick=()=>playerPrompt(()=>carnivalRoute(location.hash.slice(1)))}
 const odds=()=>`<div class="cv-odds">${[['c',70],['r',22],['s',7],['l',1]].map(([r,p])=>`<span class="cv-odd"><i class="cv-dot" style="background:${RCOL[r]}"></i>${r==='l'&&!evOn()?'Super rare':RNAME[r]} ${p}%</span>`).join('')}</div>`;
 /* what to do when there are no goes or tokens left: never a dead end */
-function outMsg(){if(!ready()||!ST.w)return '';const noGoes=W().goesToday>=GOES,noTok=W().tokens<COST;if(!noGoes&&!noTok)return '';
+function outMsg(){if(adminView()||!ready()||!ST.w)return '';const noGoes=W().goesToday>=GOES,noTok=W().tokens<COST;if(!noGoes&&!noTok)return '';
   const head=noGoes?"<b>That's your 3 goes for today!</b> Your goes come back tomorrow.":`<b>You need ${COST} tokens for a go.</b> You have ${W().tokens}. Finish a game with at least 1 star to earn more.`;
   return `<span class="cv-outbox">${QB({})}<span>${head}<br>What would you like to do now?</span></span>
   <span class="cv-btns">${noGoes?'':'<button class="btn sm cv-r" data-cvgames>Play a game to earn tokens</button>'}<a class="btn sm cv-v" href="#carnival/book">See my sticker book</a><a class="btn sm cv-t" href="#carnival">Back to the carnival map</a>${noGoes?'<button class="btn sm" data-cvgames>Play more games</button>':''}</span>`}
@@ -11082,7 +11099,7 @@ function mapView(){
   mapState();showNotice()}
 function mapState(){const M=mys(),S2=STORY[M.lv],got=ST.owned.has(S2.prize),m=$('cvMap');if(!m)return;
   m.classList.toggle('started',!!M.started&&!got);m.querySelectorAll('[data-clue]').forEach(c=>c.style.display=M.started&&M.found[c.dataset.clue-1]?'none':'');
-  const w=W();$('cvBubble').textContent=!ready()?'Tap a booth to look inside! Psst… Bobo the clown looks worried.':w.goesToday>=GOES?"You've used your 3 goes today. Visit your sticker book or the Champions stage, or play more games!":w.tokens<COST?`You need ${COST} tokens for a go. Finish a game to earn more!`:!M.started?'Tap a booth to play! Psst… Bobo the clown looks worried.':got?'Tap a booth to play!':M.found.every(Boolean)?'You found every clue! Go back to the purple tent.':`Clues found: ${M.found.filter(Boolean).length} of 3. Look for the sparkles!`}
+  const w=W();$('cvBubble').textContent=adminView()?'Admin view: every booth, sticker and story is open.':!ready()?'Tap a booth to look inside! Psst… Bobo the clown looks worried.':w.goesToday>=GOES?"You've used your 3 goes today. Visit your sticker book or the Champions stage, or play more games!":w.tokens<COST?`You need ${COST} tokens for a go. Finish a game to earn more!`:!M.started?'Tap a booth to play! Psst… Bobo the clown looks worried.':got?'Tap a booth to play!':M.found.every(Boolean)?'You found every clue! Go back to the purple tent.':`Clues found: ${M.found.filter(Boolean).length} of 3. Look for the sparkles!`}
 function mapAct(a){
   if(tourEls&&tourList===TOUR&&SIDE.includes(a)&&DETOUR[a]){tourDetach();if(BOOTHS.includes(a))freeKind=a;if(a==='pond')SFX.quack();tourResume=tourI+1;tourList=DETOUR[a];go('#carnival/'+a);return}
   if(tourEls)tourEnd();
@@ -11094,7 +11111,7 @@ async function showNotice(){const N=ST.w&&ST.w.notice;const box=$('cvNotice');if
   if(N.n>0)SFX.coin();try{await API().clearNotice();ST.w.notice=null}catch(e){}}
 
 /* ---------- reveal a sticker ---------- */
-function reveal(s,dup,extra,preview,pay=false,more=0){const w=document.createElement('div');w.className='cv-sheet';
+function reveal(s,dup,extra,preview,pay=false,more=0){if(adminView()&&!extra)preview=true;const w=document.createElement('div');w.className='cv-sheet';
   const ray=s.r!=='c'?`<svg viewBox="0 0 100 100" class="cv-burst" aria-hidden="true">${Array.from({length:12},(_,i)=>`<path d="M50 50L${50+60*Math.cos(i*Math.PI/6)} ${50+60*Math.sin(i*Math.PI/6)}L${50+60*Math.cos(i*Math.PI/6+.25)} ${50+60*Math.sin(i*Math.PI/6+.25)}z" fill="${RCOL[s.r]}"/>`).join('')}</svg>`:'';
   const last=!preview&&ready()&&ST.w&&W().goesToday>=GOES&&s.r!=='x'&&!extra;
   SFX.jingle(s.r);w.innerHTML=`<div role="dialog" aria-label="Your sticker">${extra?`<p class="small"><b>${esc(extra)}</b></p>`:''}<span class="cv-chip cv-r-${s.r}">${RNAME[s.r]}</span><div class="big${s.film?' full':''}${s.r==='i'?' rare':''}">${ray}<div style="position:relative${s.r==='i'?';height:100%':''}">${s.r==='i'?card3D(s):stickerSVG(s)}</div></div>${s.r==='i'?CARDTIP:''}<h3>${esc(s.name)}</h3>
@@ -11104,7 +11121,7 @@ function reveal(s,dup,extra,preview,pay=false,more=0){const w=document.createEle
 
 /* ---------- Duck Pond ---------- */
 let quackT=null;
-function boothNote(booth,extra){return isFree(booth)?`<b>Practice go!</b> This one is free: no tokens, and it doesn't count toward your 3 goes.`:!ready()?'Sign in and pick a nickname to play.':outMsg()||`Each go costs <b>${COST} tokens</b>. You have ${W().tokens}. ${extra}`}
+function boothNote(booth,extra){return adminView()?'<b>Admin test goes.</b> Play as often as you like. No tokens are used and no stickers are saved. Switch to Student view for real goes.':isFree(booth)?`<b>Practice go!</b> This one is free: no tokens, and it doesn't count toward your 3 goes.`:!ready()?'Sign in and pick a nickname to play.':outMsg()||`Each go costs <b>${COST} tokens</b>. You have ${W().tokens}. ${extra}`}
 function pondView(){
   V().innerHTML=`<div class="cv"><div class="gbar"><a class="back" href="#carnival">← Carnival map</a>${ready()?walletHTML():''}</div>${guestBar()}
     <div class="cv-card"><div class="cv-awn"></div><div class="cv-split"><h2>Duck Pond</h2>${ready()?goesHTML():''}</div>
@@ -11113,7 +11130,7 @@ function pondView(){
 function pondDraw(){const can=canGo('pond')&&!ST.busy,nums=[3,7,12,16,21];
   $('cvPond').innerHTML=nums.map((n,i)=>`<button class="cv-duck" style="top:${i%2?118:28}px;animation-duration:${11+i*1.7}s;animation-delay:-${i*2.3}s" aria-label="Duck ${n}" ${can?'':'disabled'}>${DUCK(n)}</button>`).join('');
   $('cvPond').querySelectorAll('.cv-duck').forEach(d=>d.onclick=()=>pick(d));
-  const shut=!!outMsg()&&!isFree('pond');$('cvPond').classList.toggle('closed',shut||!ready());$('cvPondNote').classList.toggle('out',shut);$('cvPondNote').innerHTML=boothNote('pond','Every go gives a sticker, and a repeat becomes 1 Glitter.')}
+  const shut=!!outMsg()&&!isFree('pond');$('cvPond').classList.toggle('closed',shut||!(ready()||adminView()));$('cvPondNote').classList.toggle('out',shut);$('cvPondNote').innerHTML=boothNote('pond','Every go gives a sticker, and a repeat becomes 1 Glitter.')}
 async function pick(d){if(ST.busy||!canGo('pond'))return;ST.busy=true;tourHide(true);
   $('cvPond').querySelectorAll('.cv-duck').forEach(x=>x.disabled=true);d.classList.add('picked');SFX.quack(1.1);setTimeout(()=>SFX.splash(),250);
   const [res]=await Promise.all([spend('pond'),wait(650)]);ST.busy=false;refreshWallet();bump('cvTok');
@@ -11173,14 +11190,15 @@ const clueBoxes=M=>`<div class="cv-clues">${STORY[M.lv].clues.map((c,i)=>`<span 
 const lvPick=M=>`<p class="small muted" style="text-align:center">Want the other story? <button class="btn sm" data-lvp="${M.lv==='pri'?'sec':'pri'}">Try the ${M.lv==='pri'?'Secondary':'Primary'} story</button></p>`;
 function bindLv(w){w.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{mysSave({lv:b.dataset.lvp,started:1,found:[0,0,0]});w.remove();mysteryTent()})}
 function mysteryTent(){const M=mys(),S2=STORY[M.lv],P=BY[S2.prize];SFX.tick();
-  if(ST.owned.has(S2.prize)){const [w]=sheet(`<h3>${S2.title}</h3><p>You already solved this mystery and won the <b>${esc(P.name)}</b>. A new story arrives with a later event.</p><div style="width:110px;margin:0 auto">${stickerSVG(P)}</div>${lvPick(M)}<button class="btn" data-x>Close</button>`);bindLv(w);return}
+  if(ST.owned.has(S2.prize)&&!adminView()){const [w]=sheet(`<h3>${S2.title}</h3><p>You already solved this mystery and won the <b>${esc(P.name)}</b>. A new story arrives with a later event.</p><div style="width:110px;margin:0 auto">${stickerSVG(P)}</div>${lvPick(M)}<button class="btn" data-x>Close</button>`);bindLv(w);return}
   if(M.started&&M.found.every(Boolean)){openChest();return}
   const [w]=sheet(`<span class="cv-chip cv-r-x" style="align-self:center">Hidden story</span><h3>${S2.title}</h3><p>${S2.intro}</p>
     <p class="small muted">Prize: an exclusive <b>${esc(P.name)}</b> sticker you can't win anywhere else. No tokens needed.</p>${clueBoxes(M)}${lvPick(M)}
-    <button class="btn cv-v" data-x>${M.started?'Keep looking':"I'll find the clues!"}</button>`);
+    ${adminView()?'<button class="btn" id="cvSkip">Admin: open the chest now</button>':''}<button class="btn cv-v" data-x>${M.started?'Keep looking':"I'll find the clues!"}</button>`);
+  if(adminView())w.querySelector('#cvSkip').onclick=()=>{mysSave({lv:M.lv,started:1,found:[1,1,1]});w.remove();openChest()};
   if(!M.started){M.started=1;mysSave(M)}bindLv(w)}
 function clueSpot(i){const M=mys(),S2=STORY[M.lv],c=S2.clues[i],look=['The balloon seller','The Ferris wheel','The popcorn cart'][i];
-  if(!M.started||ST.owned.has(S2.prize)){SFX.tick();toast(ST.owned.has(S2.prize)?`${look} waves at you.`:`${look} looks busy today.`);return}
+  if(!M.started||ST.owned.has(S2.prize)&&!adminView()){SFX.tick();toast(ST.owned.has(S2.prize)?`${look} waves at you.`:`${look} looks busy today.`);return}
   if(M.found[i]){toast(`You already solved this clue: ${c.a}${unitOf(c)}`);return}
   SFX.right();
   const [w,close]=sheet(`<span class="cv-chip cv-r-x" style="align-self:center">Clue ${i+1} of 3 · ${c.where}</span><h3>A note!</h3><p>${c.q}</p>
@@ -11197,8 +11215,8 @@ function openChest(){const M=mys(),S2=STORY[M.lv],P=BY[S2.prize];
   const [w]=sheet(`<h3>${S2.title}</h3><p>You have all three numbers. Enter them on the lock!</p>${clueBoxes(M)}${chestSVG()}
     ${ready()?'':`<p class="small"><b>${acc()?'Pick a nickname':'Sign in with Google'} to keep the prize.</b> You can still open the chest.</p>`}<button class="btn cv-v" id="cvOpen">Open it</button>`);
   w.querySelector('#cvOpen').onclick=async()=>{w.querySelector('#cvOpen').disabled=true;SFX.clunk();await wait(300);w.querySelector('#cvChest').classList.add('opened');SFX.fanfare();
-    let saved=false;if(ready()&&!ST.owned.has(P.id)){try{await API().special(P.id,'mystery',{ans:S2.clues.map(c=>c.a)},top3(P.id));ST.owned.add(P.id);ST.fresh.add(P.id);saved=true}catch(e){console.warn(e)}}
-    await wait(900);w.remove();reveal(P,false,ready()&&!saved&&!ST.owned.has(P.id)?'The prize could not be saved just now. Open the chest again later.':'',!ready());if(page()==='map')mapState()}}
+    let saved=false;const adm=adminView();if(!adm&&ready()&&!ST.owned.has(P.id)){try{await API().special(P.id,'mystery',{ans:S2.clues.map(c=>c.a)},top3(P.id));ST.owned.add(P.id);ST.fresh.add(P.id);saved=true}catch(e){console.warn(e)}}
+    await wait(900);w.remove();reveal(P,false,!adm&&ready()&&!saved&&!ST.owned.has(P.id)?'The prize could not be saved just now. Open the chest again later.':'',!ready());if(page()==='map')mapState()}}
 
 /* ---------- sticker book ---------- */
 const mastHow=sid=>'3 stars on '+(sid==='m-prime'?'Challenge':'Hard')+' in: '+MAST[sid].map(g=>GAMES[g]?GAMES[g].title:g).join(', ');
@@ -11210,8 +11228,8 @@ async function bookView(){
     <div id="cvSets" class="cv"></div></div>`;
   wireGuest();bookDraw()}
 function mastReady(sid){if(!ST.stars)return null;return MAST[sid].map(g=>{const r=ST.stars.find(x=>x.game===g&&x.diff==='hard');return r?r.id:null})}
-function bookDraw(){if(!$('cvSets'))return;const own=ST.owned,list0=S,have=list0.filter(s=>own.has(s.id)).length;
-  $('cvBookN').textContent=`${have} of ${list0.length}`;$('cvBookM').style.width=(have/list0.length*100)+'%';
+function bookDraw(){if(!$('cvSets'))return;const adm=adminView(),won=ST.owned,own=adm?new Set(S.map(s=>s.id)):won,list0=S,have=list0.filter(s=>won.has(s.id)).length;
+  $('cvBookN').textContent=adm?`Admin: all ${list0.length} shown, ${have} won`:`${have} of ${list0.length}`;$('cvBookM').style.width=(have/list0.length*100)+'%';
   const sw=$('cvSwap');if(sw){sw.disabled=W().glitter<10;sw.textContent=W().glitter>=10?'Swap 10 Glitter':`${W().glitter} of 10 Glitter`;sw.onclick=swapPick}
   $('cvSets').innerHTML=SETS().map(([k,n,r])=>{const list=S.filter(s=>s.set===k),h=list.filter(s=>own.has(s.id)).length;
     let extra='';
@@ -11450,7 +11468,7 @@ function boothShell(id,title,awn,blurb,stage,help){
     <p class="small muted">${blurb}</p><div class="st-stage" id="${id}">${stage}</div><p class="st-help">${help}</p>${K.odds()}<p class="cv-note" id="${id}Note"></p></div></div>`}
 function wirePicks(box,fn){box.querySelectorAll('.pick').forEach(g=>{g.addEventListener('click',()=>fn(g));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn(g)}})})}
 function stageState(booth,id,extra){const box=$q(id);if(!box)return;const can=K.canGo(booth)&&!ST.busy,shut=!!K.outMsg()&&!K.isFree(booth);
-  box.classList.toggle('closed',shut||!K.ready());box.classList.toggle('busy',ST.busy);
+  box.classList.toggle('closed',shut||!(K.ready()||adminView()));box.classList.toggle('busy',ST.busy);
   box.querySelectorAll('.pick').forEach(g=>{g.setAttribute('tabindex',can?'0':'-1');g.setAttribute('aria-disabled',String(!can))});
   const n=$q(id+'Note');n.classList.toggle('out',shut);n.innerHTML=K.boothNote(booth,extra)}
 /* one go: the same steps as the Duck Pond's pick() */
@@ -11651,7 +11669,6 @@ let secLevel='s1';try{secLevel=localStorage.getItem('arcSecLevel')||'s1'}catch(e
 const RETIRED=['s1-integers','s1-estimate'];
 const RETGAMES=Object.fromEntries(RETIRED.map(id=>[id,GAMES[id]]));
 /* Admin view (the owner's account, see backend.js) still opens them, marked "Hidden from pupils". "hidden" keeps them out of online rooms, because pupils' devices can't load them. */
-const adminView=()=>!!(window.ARCB&&window.ARCB.user&&window.ARCB.user.admin);
 function syncRetired(){const on=adminView();RETIRED.forEach(id=>{const i=ORDER.indexOf(id);if(on&&!GAMES[id]){GAMES[id]=Object.assign(RETGAMES[id],{hidden:true});if(i<0)ORDER.push(id)}else if(!on&&GAMES[id]){delete GAMES[id];if(i>=0)ORDER.splice(i,1)}})}
 syncRetired();
 const HIDTAG='<span class="hidtag">Hidden from pupils</span>';

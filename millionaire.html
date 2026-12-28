@@ -273,7 +273,10 @@ const OOPS=['Oh no!','So close!','Not this time!'];
 
 /* ---------- game state ---------- */
 const g={lvl:0,used:{},life:{half:true,poll:true,hint:true},q:null,busy:false};
-function ladder(){$('ladder').innerHTML=PRIZES.map((p,i)=>`<li class="${SAFE.includes(i)?'safe':''} ${i<g.lvl?'done':''} ${i===g.lvl&&g.playing?'now':''}"><span>${i+1}</span><span>${$m(p)}</span></li>`).join('')}
+/* Admin view: backend.js keeps arcView on the owner's device. Click any rung of the ladder to jump to that question. */
+let ADM=false;try{ADM=localStorage.getItem('arcView')==='admin'}catch(e){}
+$('ladder').addEventListener('click',e=>{const li=e.target.closest('li');if(!ADM||!li)return;if(g.playing&&g.busy&&!$('nextBtn'))return;stopBeat();document.querySelectorAll('.banner').forEach(b=>b.remove());g.level=g.level||'mixed';Object.assign(g,{lvl:+li.dataset.n,playing:true});play()});
+function ladder(){if(ADM)$('ladder').title='Admin: click a prize to jump to that question';$('ladder').innerHTML=PRIZES.map((p,i)=>`<li data-n="${i}" ${ADM?'style="cursor:pointer"':''} class="${SAFE.includes(i)?'safe':''} ${i<g.lvl?'done':''} ${i===g.lvl&&g.playing?'now':''}"><span>${i+1}</span><span>${$m(p)}</span></li>`).join('')}
 function safeWin(){let w=0;SAFE.forEach(i=>{if(g.lvl>i)w=PRIZES[i]});return w}
 function newQ(){const t=bankOf(g.lvl),bank=BANK[t];g.used[t]=g.used[t]||[];
   let ix,tries=0;do{ix=R(0,bank.length-1);tries++}while(g.used[t].includes(ix)&&tries<30);g.used[t].push(ix);

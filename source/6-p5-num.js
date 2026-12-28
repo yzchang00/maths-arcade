@@ -36,9 +36,9 @@ function vaultRules(mode){const race=mode!=='solo',who=mode==='bot'?'You and Rob
       ${race?`<li><b>Fair start:</b> a coin toss decides who goes first. Each player has their own bronze, silver and gold vault, the same number of steps away. Two more vaults sit exactly halfway: race for those!</li><li><b>Goal:</b> reach <b>400 gold</b>. If the player who went first gets there, the other player gets <b>one last turn</b> so you both have the same number of turns. Most gold wins. If every vault is opened or jammed first, whoever has more gold wins.</li><li><b>Tip:</b> a nearby bronze vault is quick, but a gold vault further away is worth three times as much!</li>`
         :`<li><b>Goal:</b> each level has a gold target shown at the top. Reach it to go to the next level. You keep all your gold, but the next target is higher and the vaults get harder. Clear all <b>10 levels</b> to crack the bank and win!</li><li><b>Game over</b> when too many vaults are jammed and there isn\u2019t enough gold left to reach the target. There is no time limit, so take care with each number!</li>`}
     </ol></div></div>`}
-function vaultGame(stage,mode){
+function vaultGame(stage,mode,from=1){  /* from: Admin view can start at any level; that score is not saved */
   const W=15,H=11,T=34,race=mode!=='solo';
-  const S={mode,level:1,gold0:0,players:[],turn:0,steps:0,busy:false,map:null,vaults:[],target:0,over:false};VG=S;
+  const S={mode,level:from,gold0:0,players:[],turn:0,steps:0,busy:false,map:null,vaults:[],target:0,over:false};VG=S;
   const P=(name,col,bot)=>({name,col,bot,gold:0,x:1,y:1});
   if(mode==='solo')S.players=[P('You','#ff8a3d')];
   else S.players=[P(PASS&&PASS[0]?PASS[0]:'Player 1','#ff8a3d'),mode==='bot'?P('Robo','#9aa6b8',true):P(PASS&&PASS[1]?PASS[1]:'Player 2','#5fa8ff')];
@@ -106,11 +106,11 @@ function vaultGame(stage,mode){
       b.onclick=()=>{if(c===q.N){b.classList.add('ok')}else{b.classList.add('no');b.disabled=true}result(c===q.N,`That card reads ${fmt(c)}.`)};$('vCh').appendChild(b)})}
   function endIfNeeded(){if(S.over)return;if(race)endTurn();else{$('vmPanel').innerHTML='';S.busy=false}}
   function checkSolo(){const p=S.players[0],left=S.vaults.filter(v=>v.state==='shut').reduce((a,v)=>a+v.val,0);
-    if(p.gold>=S.target&&S.level>=MAXL){S.over=true;S.busy=true;try{localStorage.setItem('vmBest',MAXL)}catch(e){}sfx.win&&sfx.win();
-      setTimeout(()=>{overlay(`<span class="tag">All ${MAXL} levels cleared!</span><h3>You cracked the bank!</h3><p>You opened your way through every level and finished with <b>${p.gold} gold</b>. You are a Vault Cracker champion!</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)},true);arcReport('p5-vault',p.gold,{mode:'solo'})},900);return}
+    if(p.gold>=S.target&&S.level>=MAXL){S.over=true;S.busy=true;if(from===1)try{localStorage.setItem('vmBest',MAXL)}catch(e){}sfx.win&&sfx.win();
+      setTimeout(()=>{overlay(`<span class="tag">All ${MAXL} levels cleared!</span><h3>You cracked the bank!</h3><p>You opened your way through every level and finished with <b>${p.gold} gold</b>. You are a Vault Cracker champion!</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)},true);if(from===1)arcReport('p5-vault',p.gold,{mode:'solo'})},900);return}
     if(p.gold>=S.target){S.busy=true;setTimeout(()=>overlay(`<span class="tag">Level ${S.level} cleared!</span><h3>${p.gold} gold</h3><p>You kept all your gold. The next level has more vaults, tougher numbers and a higher goal.</p><button class="btn primary" id="vmNext">Go to level ${S.level+1}</button>`,()=>{$('vmNext').onclick=()=>{S.level++;$('vmOver').hidden=true;$('vmPanel').innerHTML='';S.busy=false;newMap();draw()}},true),900);return}
-    if(p.gold+left<S.target){S.over=true;let best=0;try{best=+localStorage.getItem('vmBest')||0;if(S.level>best)localStorage.setItem('vmBest',S.level)}catch(e){}
-      setTimeout(()=>{overlay(`<span class="tag">Game over</span><h3>You reached level ${S.level}</h3><p>Not enough gold is left in the shut vaults to reach ${S.target}. You finished with <b>${p.gold} gold</b>.${best&&best>S.level?` Your best is level ${best}.`:''}</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)});arcReport('p5-vault',p.gold,{mode:'solo'})},1500)}}
+    if(p.gold+left<S.target){S.over=true;let best=0;try{best=+localStorage.getItem('vmBest')||0;if(from===1&&S.level>best)localStorage.setItem('vmBest',S.level)}catch(e){}
+      setTimeout(()=>{overlay(`<span class="tag">Game over</span><h3>You reached level ${S.level}</h3><p>Not enough gold is left in the shut vaults to reach ${S.target}. You finished with <b>${p.gold} gold</b>.${best&&best>S.level?` Your best is level ${best}.`:''}</p><button class="btn primary" id="vmAgain">Play again</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)});if(from===1)arcReport('p5-vault',p.gold,{mode:'solo'})},1500)}}
   function finishRace(){S.over=true;const [a,b]=S.players,w=a.gold===b.gold?null:a.gold>b.gold?a:b;hud();
     setTimeout(()=>overlay(`<span class="tag">Race over</span><h3>${w?esc(w.name)+' wins!':'It’s a draw!'}</h3><ol class="board">${[...S.players].sort((x,y)=>y.gold-x.gold).map(p=>`<li><b>${esc(p.name)}</b><span>${p.gold} gold</span></li>`).join('')}</ol><button class="btn primary" id="vmAgain">Rematch</button>`,()=>{$('vmAgain').onclick=()=>vaultGame(stage,mode)},w&&!w.bot),1300)}
   function overlay(html,wire,party){const o=$('vmOver');o.innerHTML=`<div class="end">${html}</div>`;o.hidden=false;wire();if(party){sfx.win();confetti(160,true);qubi('gQ','party','What a haul!',true)}}
@@ -135,8 +135,9 @@ addGame('p5-vault',{level:'P5',strand:'num',glyph:'7',title:'Vault Cracker',topi
    stage.innerHTML=`<div class="end"><span class="tag">${mode==='solo'?'Solo levels':'Race to 400 gold'}</span><h3>${mode==='solo'?'Collect enough gold to reach the next level':'First to 400 gold wins'}</h3>
      ${vaultRules(mode)}
      ${mode==='pass'?`<div class="row">${[0,1].map(i=>`<label class="row"><b>Player ${i+1}</b><input class="num" style="width:10em" maxlength="14" id="vmN${i}" value="${esc(PASS[i])}"></label>`).join('')}</div>`:''}
+     ${mode==='solo'&&adminView()?`<label class="row"><b>Admin: start at level</b><select class="num" id="vmFrom">${Array.from({length:10},(_,i)=>`<option>${i+1}</option>`).join('')}</select><small>Scores are saved only from level 1.</small></label>`:''}
      <button class="btn primary" id="vmStart">Start</button></div>`;
-   $('vmStart').onclick=()=>{if(mode==='pass')PASS=[0,1].map(i=>{const v=$('vmN'+i).value.trim().slice(0,14);return isBadNick(v)?`Player ${i+1}`:v||`Player ${i+1}`});sfx.tap();vaultGame(stage,mode)}}});
+   $('vmStart').onclick=()=>{if(mode==='pass')PASS=[0,1].map(i=>{const v=$('vmN'+i).value.trim().slice(0,14);return isBadNick(v)?`Player ${i+1}`:v||`Player ${i+1}`});sfx.tap();vaultGame(stage,mode,$('vmFrom')?+$('vmFrom').value:1)}}});
 
 /* P5-2. Operation Order — Order of operations and brackets */
 function exStep(t){let l=0,r=t.length-1;const lp=t.findIndex(x=>x.lp);if(lp>=0){l=lp+1;r=t.findIndex(x=>x.rp)-1}

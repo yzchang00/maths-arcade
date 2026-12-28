@@ -116,27 +116,28 @@ function mvSave(c){const M=c.mv,d=mvGet();if(M.done)return d;M.done=true;if(M.fr
   if(M.key!==mvKey()){if(MVS[d.n]!==M.V){M.lost=true;return d}M.a=[...M.a].map((z,i)=>z==='1'||d.a[i]==='1'?'1':'0').join('')}
   if(mvOnes(M.a)===8){d.n++;d.a='00000000';M.full=true}else d.a=M.a;mvPut(d);return d}
 const mvPoster=V=>`<img src="${V.still}" alt="" width="640" height="360" loading="lazy">`;
-function mvWall(){const d=mvGet(),st=mvStaff(),left=MVN-d.n,h=mvOnes(d.a);return `<div class="mvwall tmap-nozoom" id="mvWall"><h4><span>My music videos</span><span>${d.n} of ${MVN}</span></h4>${st&&left?`<p style="margin:0">${window.MVALL?'Preview':mvUser().admin?'Admin view':'Teacher view'}: all ${MVN} are open for you. Pupils unlock them one at a time.</p>`:''}
+function mvWall(){const d=mvGet(),st=mvStaff(),left=MVN-d.n,h=mvOnes(d.a);return `<div class="mvwall tmap-nozoom" id="mvWall"><h4><span>My music videos</span><span>${d.n} of ${MVN}</span></h4>${st&&left?`<p style="margin:0">${window.MVALL?'Preview':mvUser().admin?'Admin view':'Teacher view'}: all ${MVN} videos${adminView()?' and their stickers':''} are open for you. Pupils unlock them one at a time.</p>`:''}
   <div class="mvposts">${MVS.map((V,i)=>{const full=i<d.n||st;return full||i===d.n&&h?`<button class="mvpost" data-mv="${V.id}" aria-label="Play ${full?'':'the first part of '}${V.title}">${mvPoster(V)}<i class="pl" aria-hidden="true" style="font-style:normal">▶</i><span><b>${V.title}</b><small>${full?MVKNOW[V.id]:`${h} of 8 photos found`}</small></span></button>`:''}).join('')}</div>
-  ${left?`<p style="margin:0">${left} more to unlock. Each one needs all 8 of its photos.</p>`:''}<ul class="mvrw">${mvStk(d)}${mvStar(d)}</ul></div>`}
+  ${left&&!adminView()?`<p style="margin:0">${left} more to unlock. Each one needs all 8 of its photos.</p>`:''}<ul class="mvrw">${mvStk(d)}${mvStar(d)}</ul></div>`}
 /* one box with the sticker of every video, in the order of the videos. Rise and Fall (Agent Qubi) and Every Answer Leads to You (Duet on the Curve) are rare, the others are commons */
 const mvSign='Prizes are kept in a Google account. Games played as a guest do not count, so sign in before you play.';
 let MVST='';const mvOwn=sid=>!!window.FILMST&&FILMST.own.has(sid);
 function mvStk(d){if(!window.FILMV)return '';const n=FILMV.filter(f=>mvOwn(f[0])).length,due=d.n>n;
   return `<li class="mvst" id="mvSt"><b>My video stickers <span>${n} of ${MVN}</span></b><p>${due&&!mvUser()?mvSign:due&&MVST||(n?'Tap a sticker to see it bigger.':'Each music video you unlock wins its own sticker.')}</p>
-   <div class="mvsg">${FILMV.map(([id,name,,film],i)=>{const h=mvOwn(id),art=window.filmStickerArt(id).replace('viewBox="-4 -4 108 108"','viewBox="11 -4.200 78 108.400"'),in_=`${art}<span>${h||i<d.n?name:`Video ${i+1}`}</span>${film?'<i>Rare</i>':''}`;
+   <div class="mvsg">${FILMV.map(([id,name,,film],i)=>{const h=adminView()||mvOwn(id),art=window.filmStickerArt(id).replace('viewBox="-4 -4 108 108"','viewBox="11 -4.200 78 108.400"'),in_=`${art}<span>${h||i<d.n?name:`Video ${i+1}`}</span>${film?'<i>Rare</i>':''}`;
      return h?`<button data-mvag="${id}" aria-label="See ${name} bigger">${in_}</button>`:`<div class="no">${in_}</div>`}).join('')}</div></li>`}
 /* all 8 videos: the sticker and the tokens */
 const MVPAY=20;
 function mvStar(d){const art=window.filmStickerArt?window.filmStickerArt('mv-star'):'',u=mvUser(),won=d.n>=MVN,h=mvOwn('mv-star');
-  return `<li class="${won?'':'no'}" id="mvStk"><span>${art}</span><div><b>Music Video Star sticker and ${MVPAY} tokens</b><p>${!won?`Unlock all ${MVN} videos to win both.`:h?'You have both. You can spend tokens at the Sticker Carnival.':!u?mvSign:MVST||'Your prizes are on their way.'}</p>
+  return `<li class="${won||adminView()?'':'no'}" id="mvStk"><span>${art}</span><div><b>Music Video Star sticker and ${MVPAY} tokens</b><p>${!won?`Unlock all ${MVN} videos to win both.`:h?'You have both. You can spend tokens at the Sticker Carnival.':!u?mvSign:MVST||'Your prizes are on their way.'}</p>
    ${!won?'':h?'<a class="btn sm" href="#carnival">Go to the Sticker Carnival</a><a class="btn sm" href="#carnival/book">See my sticker book</a>':u?'<button class="btn sm" data-mvclaim>Get my prizes</button>':''}</div></li>`}
 function mvRedraw(){const e=$('mvWall'),n=$('mvCnt');if(e)e.outerHTML=mvWall();if(n)n.textContent=`${mvGet().n} of ${MVN}`}
 /* the end screen */
-function mvEnd(c){const M=mvState(c),pass=c.mode==='pass',d=mvSave(c),V=M.V,h=mvOnes(M.a),nw=h-mvOnes(M.was),all=M.full&&d.n>=MVN,left=8-h;
+function mvEnd(c){const M=mvState(c),pass=c.mode==='pass',d=c.adm?mvGet():mvSave(c),V=M.V,h=mvOnes(M.a),nw=h-mvOnes(M.was),all=M.full&&d.n>=MVN,left=8-h;
   const more=pass?'':`<details class="mvmore" ${all?'open':''}><summary>My music videos and prizes <span id="mvCnt">${d.n} of ${MVN}</span></summary>${mvWall()}</details>`;
   const box=(small,p,btn)=>`<div class="mvres ok tmap-nozoom" id="mvEnd"><button class="mvth" data-mvgo aria-label="${btn}: ${V.title}">${mvPoster(V)}</button><div><small>${small}</small><h4>${V.title}</h4><p>${p}</p><button class="btn primary" data-mvgo>▶ ${btn}</button></div>${M.full||M.free?'':`<div class="mvstrip">${mvSlots(M)}</div>`}</div>`;
   if(pass)return '<p>To collect photos for Qubi’s music videos, play Solo, vs Robot or in an online room.</p>';
+  if(adminView()&&!M.full&&!M.free)return box('Admin view: the full video is open',`${MVKNOW[V.id]}. A pupil with this result has ${h} of 8 photos.`,'Play the full music video')+more;
   if(M.free)return box('You have unlocked every music video',MVKNOW[V.id],'Play the music video')+more;
   if(M.full)return box(all?`You unlocked all ${MVN} music videos!`:'All 8 photos found. You unlocked the full video!',MVKNOW[V.id],'Play the full music video')+more;
   if(!M.shots||M.lost)return `<div class="mvres no" id="mvEnd"><h4>No new photos this time</h4><p>${M.lost?'You signed in during the game, and your account is on another video. Your next game will count.':`Every flight you solve takes a photo for “${V.title}”.`}</p></div>${more}`;

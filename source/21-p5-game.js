@@ -39,11 +39,15 @@ const HWTIP={whole:'Brackets first, then × and ÷ from left to right, then + an
   pat:'Find the repeating group or the amount added each time. Test your rule on Figure 1.',
   word:'Draw before-and-after bars. When one person gives to another, the difference changes by TWICE the amount.',
   ratio:'Ratio is only about the things named in it. Average × number = total: work with totals.'};
-function hwLoad(){let s=null;try{s=JSON.parse(localStorage.getItem('hwTycoon'))}catch(e){}if(!s||typeof s!=='object')s={};s.coins=Math.max(0,+s.coins||0);s.st=s.st&&typeof s.st==='object'?s.st:{};
-  HWSTALL.forEach(x=>{const o=s.st[x.t]=s.st[x.t]&&typeof s.st[x.t]==='object'?s.st[x.t]:{};o.lv=Math.min(5,Math.max(1,Math.round(+o.lv||1)));o.g=+o.g||0;o.m=+o.m||0});
+/* Admin view keeps its own hawker centre: every stall starts at the top level and can be set to any level. The pupil save is not touched. */
+const hwKey=()=>adminView()?'hwTycoonAdmin':'hwTycoon';
+function hwLoad(){const top=adminView()?5:1;let s=null;try{s=JSON.parse(localStorage.getItem(hwKey()))}catch(e){}if(!s||typeof s!=='object')s={};s.coins=Math.max(0,+s.coins||0);s.st=s.st&&typeof s.st==='object'?s.st:{};
+  HWSTALL.forEach(x=>{const o=s.st[x.t]=s.st[x.t]&&typeof s.st[x.t]==='object'?s.st[x.t]:{};o.lv=Math.min(5,Math.max(1,Math.round(+o.lv||top)));o.g=+o.g||0;o.m=+o.m||0});
   s.insp=s.insp&&typeof s.insp==='object'?s.insp:{p:0,n:0};s.served=+s.served||0;s.name=typeof s.name==='string'?s.name.slice(0,14):'';s.seen=s.seen?1:(s.served?1:0);return s}
 let HWS=hwLoad(),HW=null;
-const hwSave=()=>{try{localStorage.setItem('hwTycoon',JSON.stringify(HWS))}catch(e){}};
+/* the account arrives a moment after the page: draw the hawker centre again if it is already open */
+addEventListener('arcb-auth',()=>{if(document.querySelector('.hwhome'))hwHome()});
+const hwSave=()=>{try{localStorage.setItem(hwKey(),JSON.stringify(HWS))}catch(e){}};
 const hwGrade=()=>{const {p,n}=HWS.insp;if(!n)return '–';const r=p/n;return r>=.8?'A':r>=.6?'B':r>=.4?'C':'D'};
 const hwStall=t=>HWSTALL.find(s=>s.t===t);
 const hwMoney=n=>`🪙 ${fmtN(Math.round(n))}`;
@@ -88,7 +92,7 @@ function hwIntro(stage){stage=stage||$('gStage');hwStop();rqCalcShow(false);docu
     <p class="howeg"><b>Example:</b> at the Kopi Corner a customer says <i>"5 kopi and 1 teh, please. Here's $10."</i> You work out the change to give.</p>
     <label class="hwname1"><span>Your name for the signboard</span><input id="hwNameIn" maxlength="14" placeholder="e.g. Zac" value="${hwEsc(hwName())}"></label><small id="hwNameErr" class="hwnameerr"></small>
     <button class="btn primary" id="howGo">Open my hawker centre ▶</button></div>`;
-  const go=()=>{const v=$('hwNameIn').value.trim().replace(/\s+/g,' ').slice(0,14);if(v&&typeof isBadNick==='function'&&isBadNick(v)){$('hwNameErr').textContent='Please choose a kinder name.';return}HWS.name=v;HWS.seen=1;hwSave();sfx.ok();hwHome(stage)};
+  const go=()=>{const v=$('hwNameIn').value.trim().replace(/\s+/g,' ').slice(0,14);if(v&&typeof isBadNick==='function'&&isBadNick(v)){$('hwNameErr').textContent='Please choose a kinder name.';return}HWS=hwLoad();HWS.name=v;HWS.seen=1;hwSave();sfx.ok();hwHome(stage)};
   $('howGo').onclick=go;$('hwNameIn').onkeydown=e=>{if(e.key==='Enter')go()};qubi('gQ','wave','Read the rules first!',true);if(typeof fitView==='function')fitView()}
 
 /* ---------- home: the hawker centre ---------- */
@@ -97,7 +101,7 @@ function hwHome(stage){stage=stage||$('gStage');hwStop();rqCalcShow(false);docum
   const stalls=HWSTALL.map(s=>{const o=HWS.st[s.t],pc=o.m?Math.round(o.g/o.m*100):null,cost=HWUP[o.lv]||0,can=HWS.coins>=cost;
     return `<div class="hwstall l${o.lv}"><button class="hwserve" data-t="${s.t}" aria-label="Open ${s.n}: ${HWT[s.t]}"><span class="hwic" aria-hidden="true">${s.i}</span>${HWDECO[o.lv]?`<span class="hwdeco" aria-hidden="true">${HWDECO[o.lv]}</span>`:''}<b>${s.n}</b><small>${HWT[s.t]}</small>
       <span class="hwlv" title="Level ${o.lv}: ${HWLVN[o.lv]}">${lvStars(o.lv)}</span><small class="hwlvn">${HWLVN[o.lv]}${pc===null?'':` · ${pc}% correct`}</small></button>
-      ${o.lv<5?`<button class="hwup ${can?'can':''}" data-up="${s.t}" aria-label="Upgrade ${s.n}">⬆ Upgrade · 🪙${cost}</button>`:'<span class="hwgold">🏅 Top level</span>'}</div>`}).join('');
+      ${adminView()?`<label class="hwgold">Level <select class="num" data-lv="${s.t}" aria-label="Level of ${s.n}">${[1,2,3,4,5].map(l=>`<option ${l===o.lv?'selected':''}>${l}</option>`).join('')}</select></label>`:o.lv<5?`<button class="hwup ${can?'can':''}" data-up="${s.t}" aria-label="Upgrade ${s.n}">⬆ Upgrade · 🪙${cost}</button>`:'<span class="hwgold">🏅 Top level</span>'}</div>`}).join('');
   const rush=Object.entries(HWMODES).map(([k,m])=>`<button class="hwmode" data-m="${k}"><span aria-hidden="true">${m.i}</span><b>${m.n}</b><small>${m.sub}</small></button>`).join('');
   stage.innerHTML=`<div class="hwhome rqhome"><div class="hwsign"><div class="hwbanner">🏮 ${hwOwn()} Hawker Centre 🏮</div>
       <div class="hwstats"><span class="pill">${hwMoney(HWS.coins)}</span><span class="pill" title="Hygiene grade from inspections">🧼 Hygiene ${hwGrade()}</span><span class="pill">🍽️ ${fmtN(HWS.served)} served</span></div></div>
@@ -110,6 +114,7 @@ function hwHome(stage){stage=stage||$('gStage');hwStop();rqCalcShow(false);docum
   stage.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{sfx.pop();hwGo('stall',b.dataset.t)});
   stage.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sfx.pop();hwGo(b.dataset.m)});
   $('hwHowBtn').onclick=()=>{sfx.tap();hwIntro(stage)};$('hwRename').onclick=()=>{sfx.tap();hwIntro(stage)};
+  stage.querySelectorAll('[data-lv]').forEach(b=>b.onchange=()=>{HWS.st[b.dataset.lv].lv=+b.value;hwSave();hwHome(stage)});
   stage.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{sfx.tap();hwUpPop(stage,b.dataset.up)});
   qubi('gQ','wave',HWS.served?'Welcome back, boss!':'Customers are waiting!',true)}
 
@@ -169,9 +174,9 @@ function hwReact(state,it){const c=$('hwCust'),b=$('hwBub'),pl=$('hwPlate');if(!
   c.classList.remove('hwwalk','hwhop','hwshake');void c.offsetWidth;c.classList.add(state==='miss1'||state==='miss2'||state==='sent'?'hwshake':'hwhop');
   if(pl&&(state==='served'||state==='half')){pl.textContent=hwStall(it.gen.t).i;pl.classList.add('served');pl.title=it.dish||''}}
 function hwPartHTML(p,j,n){let h=rqPartHTML(p,j,n);if(p.type==='choice')h=h.replace(/<div class="choices one rqch">/,'<div class="choices one rqch hwch">');return h}
-function hwActivate(q,j){q.parts.forEach((p,k)=>{const el=$('rqP'+k);if(!el)return;el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j);
-    if(k>j&&!el.querySelector('.hwlock'))el.insertAdjacentHTML('afterbegin','<span class="hwlock">🔒 Finish the part above first</span>');if(k<=j){const l=el.querySelector('.hwlock');if(l)l.remove()}
-    el.querySelectorAll('.rqarea button,.rqarea input').forEach(b=>{if(p.got!==null)return;b.disabled=k!==j||b.dataset.dead==='1'})});
+function hwActivate(q,j){const open=adminView();q.parts.forEach((p,k)=>{const el=$('rqP'+k);if(!el)return;el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j&&!open);
+    if(!open&&k>j&&!el.querySelector('.hwlock'))el.insertAdjacentHTML('afterbegin','<span class="hwlock">🔒 Finish the part above first</span>');if(k<=j){const l=el.querySelector('.hwlock');if(l)l.remove()}
+    el.querySelectorAll('.rqarea button,.rqarea input').forEach(b=>{if(p.got!==null)return;b.disabled=(!adminView()&&k!==j)||b.dataset.dead==='1'})});
   const el=$('rqP'+j);if(el){const i=el.querySelector('input');if(i&&!('ontouchstart' in window))i.focus({preventScroll:true});HW.input=i||null;if(j>0)el.scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})}}
 function hwShowAns(p){if(p.type==='num'&&p.pre==='$')return $m(p.v);if(p.type==='num'&&p.pre&&p.pre!=='$')return p.pre+(p.show||fmtN(p.v));return rqShowAns(p)}
 /* why a typed answer is wrong: listed traps first, then common slips */
@@ -241,7 +246,7 @@ function hwReport(){hwStop();rqCalcShow(false);document.body.classList.remove('p
     <div class="hwsum"><div><small>Coins earned</small><b>${hwMoney(HW.coins)}</b></div><div><small>Coins in the bank</small><b>${hwMoney(HWS.coins)}</b></div>${HW.inspLog.length?`<div><small>Inspection</small><b>${HW.inspLog.every(Boolean)?'Passed 🧼':'Failed 🧽'}</b></div>`:''}${HW.exam?`<div><small>Time</small><b>${mmss(secs*1000)}</b><small>of ${HWMODES[HW.mode].exam} min</small></div>`:''}</div>
     <h4>Marks by topic</h4><div class="rqcols">${tops.map(o=>`<div class="rqrow"><span>${hwStall(o.t).i} ${HWT[o.t]}</span>${bar(o.g,o.m)}<b>${fmtN(o.g)}/${o.m}</b></div>`).join('')}</div>
     ${weak.length?`<div class="rqweak"><h4>Tips from Qubi</h4><ul>${weak.map(o=>`<li><b>${HWT[o.t]}:</b> ${HWTIP[o.t]}</li>`).join('')}</ul></div>`:'<p>Every topic above 75%. Try an Exam Day or upgrade a stall to bring in VIP customers!</p>'}
-    ${HWS.coins>=Math.min(...HWSTALL.map(s=>HWS.st[s.t].lv<5?HWUP[HWS.st[s.t].lv]:1e9))?'<p class="hwtipup">⬆ You have enough coins to upgrade a stall!</p>':''}
+    ${!adminView()&&HWS.coins>=Math.min(...HWSTALL.map(s=>HWS.st[s.t].lv<5?HWUP[HWS.st[s.t].lv]:1e9))?'<p class="hwtipup">⬆ You have enough coins to upgrade a stall!</p>':''}
     <div class="row"><button class="btn primary" id="hwAgain">Serve again</button><button class="btn" id="hwHome">Back to the hawker centre</button></div></div>`;
   $('hwAgain').onclick=()=>{sfx.tap();hwGo(HW.mode,HW.topic)};$('hwHome').onclick=()=>{sfx.tap();hwHome()};
   if(stars>=2){sfx.win();if(!calm)confetti(140,true)}qubi('gQ','party',stars>=2?'What a service!':'Every order makes you better!',true);window.scrollTo({top:0,behavior:calm?'auto':'smooth'})}

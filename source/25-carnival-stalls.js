@@ -53,7 +53,7 @@ function boothShell(id,title,awn,blurb,stage,help){
     <p class="small muted">${blurb}</p><div class="st-stage" id="${id}">${stage}</div><p class="st-help">${help}</p>${K.odds()}<p class="cv-note" id="${id}Note"></p></div></div>`}
 function wirePicks(box,fn){box.querySelectorAll('.pick').forEach(g=>{g.addEventListener('click',()=>fn(g));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn(g)}})})}
 function stageState(booth,id,extra){const box=$q(id);if(!box)return;const can=K.canGo(booth)&&!ST.busy,shut=!!K.outMsg()&&!K.isFree(booth);
-  box.classList.toggle('closed',shut||!K.ready());box.classList.toggle('busy',ST.busy);
+  box.classList.toggle('closed',shut||!(K.ready()||adminView()));box.classList.toggle('busy',ST.busy);
   box.querySelectorAll('.pick').forEach(g=>{g.setAttribute('tabindex',can?'0':'-1');g.setAttribute('aria-disabled',String(!can))});
   const n=$q(id+'Note');n.classList.toggle('out',shut);n.innerHTML=K.boothNote(booth,extra)}
 /* one go: the same steps as the Duck Pond's pick() */

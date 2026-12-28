@@ -43,7 +43,6 @@ let secLevel='s1';try{secLevel=localStorage.getItem('arcSecLevel')||'s1'}catch(e
 const RETIRED=['s1-integers','s1-estimate'];
 const RETGAMES=Object.fromEntries(RETIRED.map(id=>[id,GAMES[id]]));
 /* Admin view (the owner's account, see backend.js) still opens them, marked "Hidden from pupils". "hidden" keeps them out of online rooms, because pupils' devices can't load them. */
-const adminView=()=>!!(window.ARCB&&window.ARCB.user&&window.ARCB.user.admin);
 function syncRetired(){const on=adminView();RETIRED.forEach(id=>{const i=ORDER.indexOf(id);if(on&&!GAMES[id]){GAMES[id]=Object.assign(RETGAMES[id],{hidden:true});if(i<0)ORDER.push(id)}else if(!on&&GAMES[id]){delete GAMES[id];if(i>=0)ORDER.splice(i,1)}})}
 syncRetired();
 const HIDTAG='<span class="hidtag">Hidden from pupils</span>';

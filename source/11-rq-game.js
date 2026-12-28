@@ -80,7 +80,7 @@ function rqPartHTML(p,j,n){const lb=n>1?`<b class="rqlb">(${'abcd'[j]})</b>`:'';
   else if(p.type==='tfn')inp=`<table class="rqt rqtfn"><tr><th>Statement</th><th>True</th><th>False</th><th>Not possible to tell</th></tr>${p.rows.map((r,k)=>`<tr><td>${r[0]}</td>${[0,1,2].map(c=>`<td><button class="tf" data-r="${k}" data-c="${c}" aria-label="${['True','False','Not possible to tell'][c]}" aria-pressed="false"></button></td>`).join('')}</tr>`).join('')}</table><div class="row"><button class="btn primary rqchk">Check</button></div>`;
   return `<div class="rqpart" id="rqP${j}" data-j="${j}">${qq}${p.q||n>1?'':''}<div class="rqarea">${inp}</div><div class="rqfb" aria-live="polite"></div></div>`}
 
-function rqActivate(j){const q=RQ.list[RQ.i].q;RQ.part=j;q.parts.forEach((p,k)=>{const el=$('rqP'+k);el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j);el.querySelectorAll('button,input').forEach(b=>{if(b.closest('.rqfb'))return;if(p.got!==null)return;b.disabled=k!==j||b.dataset.dead==='1'})});
+function rqActivate(j){const q=RQ.list[RQ.i].q;RQ.part=j;q.parts.forEach((p,k)=>{const el=$('rqP'+k);el.classList.toggle('act',k===j);el.classList.toggle('wait',k>j&&!adminView());el.querySelectorAll('button,input').forEach(b=>{if(b.closest('.rqfb'))return;if(p.got!==null)return;b.disabled=(!adminView()&&k!==j)||b.dataset.dead==='1'})});
   const el=$('rqP'+j);if(el){const i=el.querySelector('input');if(i&&!('ontouchstart' in window))i.focus({preventScroll:true});RQ.input=i||null;if(j>0)el.scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})}}
 
 function rqParse(s){s=String(s).trim().replace(/[$,°%]/g,'').replace(/\s*(cm²|cm³|cm|m²|m|kg|g|ℓ|l|ml|min|h|km)$/i,'').replace(/−/g,'-').trim();let m;

@@ -11,6 +11,13 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STRANDS={rev:{name:'PSLE revision · all topics',c:'var(--sun)'},num:{name:'Number and Algebra',c:'var(--teal)'},geo:{name:'Measurement and Geometry',c:'var(--tomato)'},stat:{name:'Statistics',c:'var(--violet)'},party:{name:'Party games · play together',c:'#e0559a'}};
 const GAMES=Object.create(null),ORDER=[]; /* no prototype, so names like "constructor" are never treated as games */
 function addGame(id,g){GAMES[id]=g;ORDER.push(id)}
+/* Admin view (the owner's account, see backend.js): nothing on the site is locked. */
+function adminView(){return !!(window.ARCB&&window.ARCB.user&&window.ARCB.user.admin)}
+/* Admin only, in Solo: jump to any round or straight to the secret bonus round. A game with a jump in it is a test run, so its score is never saved. */
+function admBar(c){let e=$('admBar');if(!adminView()||c.mode!=='solo'){if(e)e.remove();return}
+  if(!e){e=document.createElement('div');e.id='admBar';e.className='row';$('gRound').closest('.gbar').after(e)}
+  e.innerHTML=`<b>Go to round</b>${Array.from({length:totalRounds(c)},(_,i)=>`<button data-r="${i}" aria-pressed="${!c.inBonus&&i===c.r}">${i+1}</button>`).join('')}${c.G.bonus?`<button data-r="b" aria-pressed="${!!c.inBonus}">Secret round</button>`:''}`;
+  e.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(ctx!==c)return;sfx.tap();c.adm=true;c.inBonus=b.dataset.r==='b';c.r=c.inBonus?totalRounds(c)-1:+b.dataset.r;if(window.MUSICREADY)playMusic(musicKey());startRound()})}
 
 /* sound: generated live, no files */
 let AC=null,muted=false;try{muted=localStorage.getItem('arcMute')==='1'}catch(e){}
@@ -186,7 +193,7 @@ function startRound(retry){const c=ctx;c.answered=false;c.st={};c.timers.forEach
   if(!retry){c.seed=c.seedBase!==undefined?(c.seedBase+Math.imul(c.r+1,2654435761))>>>0:Math.floor(Math.random()*4294967296);c.try=1;c.keep={};c.hint=0}
   ['gq','gb','gf'].forEach(i=>$(i).innerHTML='');const T=totalRounds(c);
   const who=c.mode==='pass'?` · ${esc(c.players[c.r%c.players.length].name)}'s turn`:'';
-  streakPill();$('gRound').innerHTML=c.inBonus?`🎁 Secret bonus round${c.try===2?' · second try':''}`:`Round ${c.r+1} of ${T}${who}${c.try===2?' · second try':''}`;
+  admBar(c);streakPill();$('gRound').innerHTML=c.inBonus?`🎁 Secret bonus round${c.try===2?' · second try':''}`:`Round ${c.r+1} of ${T}${who}${c.try===2?' · second try':''}`;
   const eff=(r)=>c.G.sec?r:effR(r,c.G.rounds,c.level),rr=c.mode==='pass'?eff(passR(Math.floor(c.r/c.players.length),c.per,c.G.rounds)):eff(c.r);c.rr=rr;
   const real=Math.random;Math.random=mulberry(c.seed);try{if(c.inBonus)c.G.bonus(api);else c.G.round(api,rr)}finally{Math.random=real}
   if(c.mode==='pass')$('gq').insertAdjacentHTML('afterbegin',`<p class="turn">${esc(c.players[c.r%c.players.length].name)}, it's your turn!</p>`);
@@ -194,9 +201,9 @@ function startRound(retry){const c=ctx;c.answered=false;c.st={};c.timers.forEach
   renderScore();document.body.classList.add('playing');if(!retry)fitView()}
 function fitView(){requestAnimationFrame(()=>{const st=$('gStage');if(!st)return;const r=st.getBoundingClientRect();if(r.bottom>innerHeight||r.top<0)window.scrollTo({top:Math.max(0,r.top+scrollY-(innerWidth<600?44:24)),behavior:calm?'auto':'smooth'})})}
 function finish(){document.body.classList.remove('playing');const c=ctx;if(c.inBonus&&window.MUSICREADY)playMusic(musicKey());qubi('gQ','party','Game over! Great playing!',true);
-  if(c.mode==='solo'){const max=c.G.rounds*10,p=c.score/max,st=p>=.9?3:p>=.6?2:p>=.3?1:0;setBest(c.id,st);if(st>=2){sfx.win();if(!c.G.calmEnd)confetti(180,true)}setTimeout(()=>arcReport(c.id,c.score,{stars:st,mode:'solo'}),60);  /* calmEnd: a game can ask for a quiet results page, without confetti */
+  if(c.mode==='solo'){const max=c.G.rounds*10,p=c.score/max,st=p>=.9?3:p>=.6?2:p>=.3?1:0;{const e=$('admBar');if(e)e.remove()}if(!c.adm)setBest(c.id,st);if(st>=2){sfx.win();if(!c.G.calmEnd)confetti(180,true)}if(!c.adm)setTimeout(()=>arcReport(c.id,c.score,{stars:st,mode:'solo'}),60);  /* calmEnd: a game can ask for a quiet results page, without confetti */
     $('gStage').innerHTML=`<div class="end"><span class="tag">Game complete</span><div class="stars" aria-label="${st} out of 3 stars">${starStr(st)}</div>
-      <h3>You scored ${c.score} out of ${max}</h3>${c.inBonus?`<p style="margin:0;font-weight:800">🎁 ${c.bonusOk?'You found the secret bonus round and solved it. Legend!':'You found the secret bonus round! Read the working and try to unlock it again.'}</p>`:''}${c.log&&c.log[0]?`<div class="glog"><b>Round by round</b><ul>${c.log[0].map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}<p style="margin:0;color:var(--muted)">${st===3?'Outstanding! You have mastered this topic.':st===2?'Great work! One more game to get all three stars?':'Good effort. Read the working in each round, then try again.'}</p>${c.G.endExtra?c.G.endExtra(c):'' /* a game can add its own reward, e.g. Drone Dive's music video */}
+      <h3>You scored ${c.score} out of ${max}</h3>${c.adm?'<p style="margin:0"><b>Admin test run.</b> You jumped between rounds, so this score was not saved.</p>':''}${c.inBonus?`<p style="margin:0;font-weight:800">🎁 ${c.bonusOk?'You found the secret bonus round and solved it. Legend!':'You found the secret bonus round! Read the working and try to unlock it again.'}</p>`:''}${c.log&&c.log[0]?`<div class="glog"><b>Round by round</b><ul>${c.log[0].map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}<p style="margin:0;color:var(--muted)">${st===3?'Outstanding! You have mastered this topic.':st===2?'Great work! One more game to get all three stars?':'Good effort. Read the working in each round, then try again.'}</p>${c.G.endExtra?c.G.endExtra(c):'' /* a game can add its own reward, e.g. Drone Dive's music video */}
       <div class="row"><button class="btn primary" id="again">Play again</button><button class="btn" id="again2">Change settings</button><a class="btn" href="${homeHref()}" style="text-decoration:none;display:inline-flex;align-items:center">Choose another game</a></div></div>`;
     $('again').onclick=()=>playGame(c.id,{go:true});$('again2').onclick=()=>playGame(c.id);return}
   if(c.mode==='online'){c.finished=true;try{localStorage.removeItem(OLRES)}catch(e){}onlineReport(true);onlineEnd();if(!olMeScr())setTimeout(()=>arcReport(c.id,c.score,{mode:'online'}),60);return}

@@ -292,6 +292,8 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     user = null; window.ARCB.user = null;
     if (u && !u.isAnonymous) {
       try { const s = await getDoc(doc(db, "players", u.uid)); if (s.exists()) mergeIn(s.data().p); } catch (e) { console.warn("Could not load progress", e); }
+      // millionaire.html has no sign-in of its own: it reads arcView to know that the owner is in Admin view on this device.
+      try { if (isOwner(u)) LS.setItem("arcView", viewOf(LS.getItem("arcView")).view); else LS.removeItem("arcView"); } catch (e) {}
       user = u; window.ARCB.user = { id: u.uid, first: clean((u.displayName || "").split(" ")[0], 20), admin: false, staff: false, ...(isOwner(u) ? viewOf(LS.getItem("arcView")) : {}) };
       save();
       touchUser(u).catch(e => console.warn("Profile not saved", e));
