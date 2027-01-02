@@ -43,7 +43,7 @@ function lbNote(html,wire){const end=document.querySelector('#gStage .end, #vmOv
 function bestPer(rows){const m=new Map();rows.forEach(r=>{const k=r.nick+'|'+(r.cls||'');if(!m.has(k)||m.get(k).score<r.score||(m.get(k).score===r.score&&r.t<m.get(k).t))m.set(k,r)});return [...m.values()].sort((a,b)=>b.score-a.score||a.t-b.t)}
 /* Not signed in: choose "Sign in with Google" (creates a profile) or "Play as guest". Signed in: pick or change the nickname and class. */
 function playerPrompt(after){const o=document.createElement('div');o.className='zoomov lbmodal';document.body.appendChild(o);
-  const close=()=>{o.remove();if(isHome())homeView()};
+  const close=()=>{o.remove();topBar();if(isHome())homeView(true)};
   const nickForm=()=>{const old=arcMe()||{nick:'',cls:''};
     o.innerHTML=`<div class="end"><span class="tag">Your profile</span><h3>Pick a nickname</h3><p style="margin:0">Use a nickname, <b>not your full name</b>. It shows on the leaderboard.</p>
       <label class="row"><b>Nickname</b><input class="num" id="lbNick" maxlength="14" style="width:10em" value="${esc(old.nick||'')}" placeholder="e.g. Speedy Sam"></label>
@@ -59,7 +59,7 @@ function playerPrompt(after){const o=document.createElement('div');o.className='
       <button class="btn primary" id="lbGoogle" style="text-align:left;padding:12px 16px"><b style="display:block;font-size:1.1rem">☁️ Sign in with Google</b><span style="font-weight:600">Create a profile: your nickname on the leaderboard, and your progress saved on any device.</span></button>
       <button class="btn" id="lbGuest" style="text-align:left;padding:12px 16px"><b style="display:block;font-size:1.1rem">👤 Play as a guest</b><span style="font-weight:600">Just play. Scores and progress are not saved.</span></button></div>
     <p style="margin:6px 0 0;font-size:.9rem;color:var(--muted)">If you sign in, your teacher can see your Google name and email, and how you did in each game, to help you improve.</p><p id="lbErr" class="askneed"></p></div>`;
-  $('lbGuest').onclick=()=>{if(!(arcMe()||{}).nick)arcSetMe({nick:'',cls:'',guest:1});close()};
+  $('lbGuest').onclick=()=>{playGuest();if(!(arcMe()||{}).nick)arcSetMe({nick:'',cls:'',guest:1});close()};
   $('lbGoogle').onclick=async()=>{$('lbErr').textContent='';try{await arcSignIn();if(!signedIn())throw 0;const m=arcMe();if(m&&m.nick){if(window.ARCB.profile)window.ARCB.profile().catch(()=>{});close();if(after)after()}else nickForm()}catch(e){$('lbErr').textContent='Sign-in did not finish. Try again, or play as a guest.'}}}
 /* Bottom-right corner of the menu pages, never inside a game.
    Teachers: a link to their classes. The owner (admin account): the same link plus a switch to see the site as Admin, Teacher or Student.
@@ -74,15 +74,34 @@ function staffCorner(){var u=window.ARCB&&window.ARCB.user,h=location.hash.slice
     +(v?`<div class="scbox" role="group" aria-label="View the site as"><span class="sctitle">View the site as</span><div class="scseg">${VIEWAS.map(([k,n,d])=>`<button data-view="${k}" aria-pressed="${k===u.view}" title="${d}">${n}</button>`).join('')}</div><small>${v[2]}</small></div>`:'');
   a.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const k=b.dataset.view;if(k===u.view)return;sfx.tap();window.ARCB.setView(k);staffCorner();const n=document.querySelector('#staffCorner [data-view="'+k+'"]');if(n)n.focus({preventScroll:true})})}
 window.addEventListener('hashchange',function(){setTimeout(staffCorner,0)});window.addEventListener('arcb-auth',function(){setTimeout(staffCorner,0)});window.addEventListener('arcb-ready',function(){setTimeout(staffCorner,0)});
-function hubPlayerBar(){if(!window.ARCB)return '';const me=myProfile(),u=window.ARCB.user;
-  const champs='<a class="btn primary" href="#carnival/board" style="text-decoration:none;display:inline-flex;align-items:center">🏆 Champions</a><a class="btn" href="#carnival" style="text-decoration:none;display:inline-flex;align-items:center">🎪 Carnival</a>';
-  if(!u)return `<div class="row lbbar"><span class="pill" title="Guests can play everything, but scores and progress are not saved">👤 Guest</span>${window.ARCB.canSignIn?'<button class="btn" id="lbIn" title="Create a profile to save your scores and progress">☁️ Sign in with Google</button>':''}${champs}</div>`;
-  return `<div class="row lbbar"><span class="pill">👤 ${me?esc(me.nick)+(me.cls?' · '+esc(me.cls):''):'No nickname yet'}</span><button class="btn" id="lbWho">${me?'Change':'Pick a nickname'}</button>${champs}<span class="pill" title="Your progress is saved to your Google account">☁️ Saved${u.first?' · '+esc(u.first):''}</span><button class="btn" id="lbOut">Sign out</button></div>`}
-function wireHubPlayer(){const b=$('lbWho');if(b)b.onclick=()=>playerPrompt();
-  const i=$('lbIn');if(i)i.onclick=()=>playerPrompt();
-  const o=$('lbOut');if(o)o.onclick=async()=>{if(!confirm('Sign out? Your progress stays saved in your Google account, and this device goes back to guest mode.'))return;await window.ARCB.signOut();homeView()}}
+/* Top bar: "Welcome, NAME" on the left once signed in; Sign in with Google (guests only) and Settings on the right. */
+var AUTHKNOWN=false,GUEST=false;try{GUEST=sessionStorage.getItem('arcGuest')==='1'}catch(e){}
+/* Before Firebase has answered, trust that someone who was signed in last time still is, so the cover page doesn't flash up. */
+function likelyIn(){if(AUTHKNOWN)return signedIn();try{return localStorage.getItem('arcIn')==='1'}catch(e){return false}}
+function topBar(){const u=window.ARCB&&window.ARCB.user,me=arcMe(),on=likelyIn(),name=on?String((me&&me.nick)||(u&&u.first)||''):'';
+  $('brandT').textContent=on?'Welcome'+(name?', '+name:''):'Maths Arcade';$('topIn').hidden=on||!!(window.ARCB&&window.ARCB.canSignIn===false);if(!$('setPanel').hidden)setAccount()}
+function playGuest(){GUEST=true;try{sessionStorage.setItem('arcGuest','1')}catch(e){}}
+const signErr=t=>{const e=$('coErr');if(e)e.textContent=t;else if(t){document.querySelectorAll('.oltoast.sgn').forEach(x=>x.remove());const d=document.createElement('div');d.className='oltoast sgn';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),4500)}};
+/* Straight to Google from the cover page, which already says what a teacher can see. Everywhere else the choice pop-up says it first. */
+async function topSignIn(){sfx.tap();if(!window.ARCB)return signErr('Sign-in is not ready. Check your internet connection, then try again.');
+  if(!document.querySelector('.cover'))return playerPrompt();const b=$('topIn');if(b.disabled)return;b.disabled=true;signErr('');
+  try{await arcSignIn();if(!signedIn())throw 0;const m=arcMe();if(m&&m.nick){if(window.ARCB.profile)window.ARCB.profile().catch(()=>{})}else if(!document.querySelector('.lbmodal'))playerPrompt()}
+  catch(e){signErr('Sign-in did not finish. Try again, or play as a guest.')}finally{b.disabled=false}}
+async function arcSignOut(){try{await window.ARCB.signOut()}catch(e){return signErr('Could not sign out. Check your internet connection, then try again.')}
+  GUEST=false;START_SEEN=false;try{sessionStorage.removeItem('arcGuest');sessionStorage.removeItem('arcStart');localStorage.removeItem('arcIn')}catch(e){}
+  setOpen(false);topBar();if(location.hash==='#start')homeView();else location.hash='start'}
+/* Settings: account, sound, colours and links */
+function setAccount(){const me=myProfile(),on=signedIn(),can=window.ARCB&&window.ARCB.canSignIn!==false;
+  $('setAcc').innerHTML='<h3>Account</h3>'+(on?`<div class="setrow"><span>${me?`Nickname: <b>${esc(me.nick)}</b>${me.cls?`<br>Class: <b>${esc(me.cls)}</b>`:''}`:'You have no nickname yet.'}</span><button class="btn" id="setNick">${me?'Change nickname or class':'Pick a nickname'}</button></div><div class="setrow"><span>Your progress is saved to your Google account.</span><button class="btn" id="setOut">Sign out</button></div>`
+    :`<p>You are playing as a guest. Scores and progress are not saved.</p>${can?'<div><button class="btn" id="setIn">Sign in with Google</button></div>':''}`);
+  const w=(id,f)=>{const b=$(id);if(b)b.onclick=f};w('setNick',()=>{setOpen(false);playerPrompt()});w('setOut',arcSignOut);w('setIn',()=>{setOpen(false);topSignIn()})}
+function setOpen(on){const p=$('setPanel');if(p.hidden===!on)return;p.hidden=!on;if(on){setAccount();$('setX').focus()}else $('setBtn').focus({preventScroll:true})}
+(function(){const p=$('setPanel');document.body.appendChild(p); /* above everything, including Ask Qubi */
+  $('setBtn').onclick=()=>{sfx.tap();setOpen(true)};$('setX').onclick=()=>setOpen(false);$('topIn').onclick=topSignIn;
+  p.addEventListener('click',e=>{if(e.target===p||e.target.closest('a,#aboutBtn'))setOpen(false)});addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false)});topBar()})();
 async function arcSignIn(){await window.ARCB.signIn();for(let k=0;k<40&&!window.ARCB.user;k++)await new Promise(r=>setTimeout(r,150));arcLog('signin')}
-addEventListener('arcb-auth',()=>{const h=location.hash.slice(1);if(isHome()&&!document.querySelector('.lbmodal'))homeView()});
+addEventListener('arcb-auth',()=>{AUTHKNOWN=true;try{signedIn()?localStorage.setItem('arcIn','1'):localStorage.removeItem('arcIn')}catch(e){}topBar();if(isHome()&&!document.querySelector('.lbmodal'))homeView(true)});
+addEventListener('arcb-ready',topBar);
 const lbRows=(r,me)=>{if(!r.length)return '<p>No scores yet. Be the first!</p>';
   const isMe=x=>x.nick===me.nick&&x.cls===(me.cls||''),val=x=>`${x.score}${x.stars>=0?` <small>${'★'.repeat(x.stars)}</small>`:''}${x.sub?` <small class="pts">${x.sub}</small>`:''}`,mood=['party','wave','cheer'];
   const step=i=>{const x=r[i];if(!x)return `<div class="lbp-col lbp-${i+1} lbp-none"><div class="lbp-who"><b>—</b><span class="lbc">No one yet</span></div><div class="lbp-block"><span>${i+1}</span></div></div>`;
@@ -123,8 +142,4 @@ async function boardView(gid){if(gid&&GAMES[gid]){history.replaceState(null,'','
   $('lbC').onchange=()=>{cls=$('lbC').value;draw()};$('lbG').onchange=()=>{const g=$('lbG').value;$('lbG').value='';if(g)lbPopup(g)};
   if(!window.ARCB){$('lbList').innerHTML='<p>The leaderboard is only available on the class website.</p>';return}
   try{rows=await window.ARCB.champs();draw()}catch(e){$('lbList').innerHTML='<p>Could not load the leaderboard. Check your internet connection.</p>'}}
-addEventListener('arcb-ready',()=>{const h=location.hash.slice(1);if(GAMES[h]&&!$('gLb')){const r=document.querySelector('.gbar .row');if(r){r.insertAdjacentHTML('afterbegin','<button class="btn gbtn" id="gLb" title="See the top scores for this game">🏆 Leaderboard</button>');$('gLb').onclick=()=>{sfx.tap();lbPopup(h)}}}if(isHome())homeView(true);else if(h.startsWith('leaderboard'))boardView(h.split('/')[1]);arcLog('open');
-  arcAsk()});
-/* ask "guest or sign in?" once per visit, when a pupil first reaches the Primary or Secondary page (never over the start screen) */
-function arcAsk(){const h=location.hash.slice(1),atHub=(h===''&&typeof START_SEEN!=='undefined'&&START_SEEN)||h==='secondary';let asked=false;try{asked=!!sessionStorage.getItem('arcAsked')}catch(e){}
-  if(!atHub||asked||!window.ARCB||arcMe()||signedIn())return;setTimeout(()=>{if(document.querySelector('.lbmodal')||arcMe()||signedIn())return;try{sessionStorage.setItem('arcAsked','1')}catch(e){}playerPrompt()},400)}
+addEventListener('arcb-ready',()=>{const h=location.hash.slice(1);if(GAMES[h]&&!$('gLb')){const r=document.querySelector('.gbar .row');if(r){r.insertAdjacentHTML('afterbegin','<button class="btn gbtn" id="gLb" title="See the top scores for this game">🏆 Leaderboard</button>');$('gLb').onclick=()=>{sfx.tap();lbPopup(h)}}}if(isHome())homeView(true);else if(h.startsWith('leaderboard'))boardView(h.split('/')[1]);arcLog('open')});

@@ -26,14 +26,18 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
 
   // ---- Saved progress (only for pupils who choose to sign in with Google) ----
   // Stored in players/{uid}: just the game progress below. No email or real name is saved.
-  const KEEP = /^(arcMe|arcBest_|arcLvl_|arcLevel|vmBest|rqMix|arcMV_)/;
+  const KEEP = /^(arcMe|arcBest_|arcLvl_|arcLevel|vmBest|rqMix|arcMV_|arcLS_)/;
   const LS = window.localStorage, rawSet = Storage.prototype.setItem;
-  const progKeys = () => { const a = []; try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (KEEP.test(k) && (!k.startsWith("arcMV_") || (user && k === "arcMV_" + user.uid))) a.push(k); } } catch (e) {} return a; };
+  const progKeys = () => { const a = []; try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (KEEP.test(k) && (!/^arc(MV|LS)_/.test(k) || (user && k.slice(6) === user.uid))) a.push(k); } } catch (e) {} return a; };
   const snapshot = () => { const o = {}; progKeys().slice(0, 400).forEach(k => o[k.slice(0, 60)] = String(LS.getItem(k)).slice(0, 300)); return o; };
   const isNum = v => v != null && v !== "" && !isNaN(+v);
   let user = null, timer = null;
-  const save = () => { if (!user) return; clearTimeout(timer); timer = setTimeout(() => {
-    setDoc(doc(db, "players", user.uid), { p: snapshot(), ts: serverTimestamp() }).catch(e => console.warn("Progress not saved", e));
+  // The saved progress must be loaded and merged before anything is written, or a failed load would replace it with this device's copy.
+  let loaded = null;
+  const load = async (u) => { const s = await getDoc(doc(db, "players", u.uid)); if (s.exists()) mergeIn(s.data().p); loaded = u.uid; };
+  const save = () => { if (!user) return; clearTimeout(timer); timer = setTimeout(async () => {
+    try { const u = user; if (!u) return; if (loaded !== u.uid) await load(u); if (user === u) await setDoc(doc(db, "players", u.uid), { p: snapshot(), ts: serverTimestamp() }); }
+    catch (e) { console.warn("Progress not saved", e); }
   }, 2500); };
   // Any progress the games write is copied to the pupil's account a moment later.
   Storage.prototype.setItem = function (k, v) { rawSet.call(this, k, v); if (this === LS && user && KEEP.test(k)) save(); };
@@ -44,8 +48,8 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
       if (k === "arcMe") {
         let c = null; try { c = JSON.parse(cv); } catch (e) {}
         if (c && c.nick) rawSet.call(LS, k, cv);                                   // the account's nickname wins
-      } else if ((k.startsWith("arcBest_") || k === "vmBest") && isNum(cv)) {
-        if (!isNum(lv) || +cv > +lv) rawSet.call(LS, k, cv);                         // keep the higher best score
+      } else if ((k.startsWith("arcBest_") || k.startsWith("arcLS_") || k === "vmBest") && isNum(cv)) {
+        if (!isNum(lv) || +cv > +lv) rawSet.call(LS, k, cv);                         // keep the higher best score, and the light show with more lights
       } else if (k.startsWith("arcMV_") && lv != null) {                              // Drone Dive's music videos: the further one wins, and photos of the same video add up
         try { const c = JSON.parse(cv), l = JSON.parse(lv); if (c.n > l.n) rawSet.call(LS, k, cv);
           else if (c.n === l.n) rawSet.call(LS, k, JSON.stringify({ n: l.n, a: [...l.a].map((z, i) => z === "1" || c.a[i] === "1" ? "1" : "0").join("") })); } catch (e) {}
@@ -57,9 +61,11 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
   // The rules let a pupil read only their own; the admin (and, later, teachers for their own classes) can read them.
   const ADMINS = (teacherEmails || []).map(x => String(x).toLowerCase());
   const myNick = () => { try { return JSON.parse(LS.getItem("arcMe") || "null") || {}; } catch (e) { return {}; } };
+  // An account upgraded from a guest ID has its Google name only in the provider details.
+  const fullName = (u) => u.displayName || ((u.providerData || []).find(x => x && x.displayName) || {}).displayName || "";
   const touchUser = async (u) => {
     const ref = doc(db, "users", u.uid), me = myNick();
-    const base = { name: clean(u.displayName, 60), email: clean(u.email, 100), nick: clean(me.nick, 14), cls: clean(me.cls, 8), last: serverTimestamp() };
+    const base = { name: clean(fullName(u), 60), email: clean(u.email, 100), nick: clean(me.nick, 14), cls: clean(me.cls, 8), last: serverTimestamp() };
     const s = await getDoc(ref);
     return setDoc(ref, { ...base, first: s.exists() && s.data().first ? s.data().first : serverTimestamp() });
   };
@@ -186,8 +192,8 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
       score: Math.round(p.score) || 0, max: Math.round(p.max) || 0, stars: p.stars == null ? -1 : p.stars,
       res: clean(p.res, 40), rt: clean(p.rt, 120), ts: serverTimestamp() };
       try { return await CARN.earn(data); } catch (e) { console.warn("Tokens not added", e); await addDoc(collection(db, "plays"), data); return { earned: 0, why: "error" }; } },
-    // Ids of this pupil's saved Drone Dive games with at least one flight solved, oldest first. Each music video sticker needs one more of them.
-    films: async () => { if (!user) return []; const s = await getDocs(query(collection(db, "plays"), where("uid", "==", user.uid), where("game", "==", "am-drone"), limit(400)));
+    // Ids of this pupil's saved games of Drone Dive (or another game) with at least one question solved, oldest first. Stickers use them as proof.
+    films: async (game = "am-drone") => { if (!user) return []; const s = await getDocs(query(collection(db, "plays"), where("uid", "==", user.uid), where("game", "==", game), limit(400)));
       return s.docs.map(x => ({ id: x.id, res: x.data().res || "", t: x.data().ts ? x.data().ts.toMillis() : 0 }))
         .filter(x => /[12]/.test(x.res)).sort((a, b) => a.t - b.t).map(x => x.id); },
     // ---- Sticker Carnival (Google sign-in only). The rules in firestore.rules re-check every number written here. ----
@@ -233,7 +239,13 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
       const p = new GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
       const cur = auth.currentUser;
       if (cur && cur.isAnonymous) {
-        try { return await linkWithPopup(cur, p); }
+        try {
+          const r = await linkWithPopup(cur, p);
+          // Linking keeps the same ID, so Firebase does not announce a new user. Without this, a pupil's very first sign-in looked as if it had failed.
+          try { await r.user.reload(); await r.user.getIdToken(true); } catch (e) {}
+          await onUser(auth.currentUser);
+          return r;
+        }
         catch (e) {
           const cred = GoogleAuthProvider.credentialFromError(e);
           if (e.code === "auth/credential-already-in-use" && cred) return signInWithCredential(auth, cred);
@@ -288,19 +300,20 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE")) {
     }
   };
 
-  onAuthStateChanged(auth, async (u) => {
-    user = null; window.ARCB.user = null;
+  const onUser = async (u) => {
+    user = null; loaded = null; window.ARCB.user = null;
     if (u && !u.isAnonymous) {
-      try { const s = await getDoc(doc(db, "players", u.uid)); if (s.exists()) mergeIn(s.data().p); } catch (e) { console.warn("Could not load progress", e); }
+      try { await load(u); } catch (e) { console.warn("Could not load progress", e); }
       // millionaire.html has no sign-in of its own: it reads arcView to know that the owner is in Admin view on this device.
       try { if (isOwner(u)) LS.setItem("arcView", viewOf(LS.getItem("arcView")).view); else LS.removeItem("arcView"); } catch (e) {}
-      user = u; window.ARCB.user = { id: u.uid, first: clean((u.displayName || "").split(" ")[0], 20), admin: false, staff: false, ...(isOwner(u) ? viewOf(LS.getItem("arcView")) : {}) };
+      user = u; window.ARCB.user = { id: u.uid, first: clean(fullName(u).split(" ")[0], 20), admin: false, staff: false, ...(isOwner(u) ? viewOf(LS.getItem("arcView")) : {}) };
       save();
       touchUser(u).catch(e => console.warn("Profile not saved", e));
       if (!isOwner(u)) staffOf(u).then(r => { if (window.ARCB.user && user === u) { Object.assign(window.ARCB.user, r); if (r.staff) dispatchEvent(new Event("arcb-auth")); } });
     }
     dispatchEvent(new Event("arcb-auth"));
-  });
+  };
+  onAuthStateChanged(auth, onUser);
 
   ensureAuth();
   dispatchEvent(new Event("arcb-ready"));

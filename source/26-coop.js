@@ -39,7 +39,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cpmvp .cr{font-size:2.2rem;line-height:1;animation:cpcr 2.4s ease-in-out infinite}@keyframes cpcr{50%{transform:translateY(-4px) rotate(-6deg)}}
 .cpmvp small{display:block;font:900 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .cpmvp b{display:block;font:700 1.35rem/1.2 var(--display)}.cpmvp span{font:700 .92rem var(--body);color:var(--muted)}
-.cpend .board li.mvp{border-color:var(--sun)}
+.cpend .board li.topmvp{border-color:var(--sun)}
 .olcoop{margin:0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--teal) 13%,var(--surface));border:2px solid var(--teal);font:700 .95rem/1.45 var(--body)}
 @media (max-width:480px){.coop{gap:8px;padding:8px 10px}.coop .cptop b{font-size:1rem}}
 @media (prefers-reduced-motion:reduce){.coop *,.cpmvp *,.cpfloat{animation:none!important;transition:none!important}}
@@ -142,7 +142,7 @@ function coopEnd(){const S=coopState(),team=coopTeam(),N=coopNums(team),G=ctx.G.
     <p class="cpbanner">${won?G.winLine:all?`It still had ${N.left} ${coopT('pts')} left. ${coopT('rematch')}`:`${G.title} has ${N.left} ${coopT('pts')} left. ${coopT('still')}`}</p>
     ${all?'':'<p id="olWait" class="olwait"></p>'}
     ${coopMvpCard(team,N,all)}
-    <ol class="board">${team.slice().sort((a,b)=>b.s-a.s).map(p=>`<li class="${p.me?'me':''}${p.left?' olleft':''}${coopMvps(team).includes(p)?' mvp':''}"><b>${coopMvps(team).includes(p)?'👑 ':''}${esc(p.n)}${p.me?' (you)':''}</b><span>${p.s} <small>${coopT('hits')}</small></span></li>`).join('')}</ol>
+    <ol class="board">${team.slice().sort((a,b)=>b.s-a.s).map(p=>`<li class="${p.me?'me':''}${p.left?' olleft':''}${coopMvps(team).includes(p)?' topmvp':''}"><b>${coopMvps(team).includes(p)?'👑 ':''}${esc(p.n)}${p.me?' (you)':''}</b><span>${p.s} <small>${coopT('hits')}</small></span></li>`).join('')}</ol>
     <p style="margin:0;color:var(--muted)">${coopT('hitsCap')}: <b>${N.dmg}</b> of ${N.max}${S.washes?` · ${coopT('washes',S.washes)}`:''}</p>
     <div class="row">${ONLINE.host?'<button class="btn primary" id="olAgain">Rematch for everyone</button>':'<span style="color:var(--muted)">The host can start a rematch.</span>'}<a class="btn" href="${homeHref()}" style="text-decoration:none;display:inline-flex;align-items:center">Choose another game</a></div>`;
   if($('olAgain'))$('olAgain').onclick=()=>{ctx.finished=false;olHostStart()};

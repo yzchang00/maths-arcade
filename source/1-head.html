@@ -354,8 +354,6 @@ body.ingame #bgfx{opacity:.4}
 .st-opt:hover .st-pop .qubi,.st-opt:focus-visible .st-pop .qubi{transform:translateY(14%)}
 @media (hover:none){.st-pop .qubi{transform:translateY(14%)}}
 .qubi .q-teen{display:none}.qubi.teen .q-teen{display:block}
-#volPanel[hidden]{display:none!important}
-@media (max-width:430px){#theme,#music,#mute,#vol{padding-inline:8px;min-width:0}#theme{margin-left:-4px}}
 @keyframes stdrop{from{transform:translateY(-60px) scale(.6);opacity:0}}@keyframes stfade{from{opacity:0}}
 @media (max-width:520px){.st-top .qubi{width:120px}}
 @keyframes ltin{from{transform:translateY(-26px) rotate(-8deg)}}
@@ -686,7 +684,7 @@ input.num.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 1
 .fwcards{gap:8px}.fwcard,.fwans{font:700 1.3rem var(--display);min-height:56px;min-width:70px}.fwchosen{font:700 1.4rem var(--display);background:var(--sun);color:#16233a;border-radius:10px;padding:6px 12px}
 
 /* ---- leaderboard ---- */
-.lbbar{gap:8px}.lbnote{margin:6px 0 0;font-weight:700;background:color-mix(in srgb,var(--sun) 22%,var(--surface));border-radius:12px;padding:8px 12px}
+.lbnote{margin:6px 0 0;font-weight:700;background:color-mix(in srgb,var(--sun) 22%,var(--surface));border-radius:12px;padding:8px 12px}
 .zoomov.lbmodal{display:grid;grid-template-rows:1fr;place-items:center;padding:16px}.lbmodal .end{background:var(--surface);border:2.5px solid var(--ink);border-radius:16px;padding:18px;box-shadow:5px 5px 0 var(--ink);max-width:420px;width:100%}
 .lbrows{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-width:620px}
 .lbrows li{display:grid;grid-template-columns:2.6em 1fr auto auto;gap:10px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:8px 12px}
@@ -837,20 +835,51 @@ body.hasviewas{padding-bottom:140px}
 .hidtag{display:inline-block;margin-top:6px;font:800 12px var(--body);color:var(--ink);border:1.5px dashed var(--ink);border-radius:999px;padding:1px 9px}
 @media(max-width:600px){#staffCorner .scbox{width:206px}#staffCorner small,#staffCorner .sctitle{display:none}#staffCorner .scbox{padding:4px}body.hasviewas{padding-bottom:110px}}
 @media print{#staffCorner{display:none}}
+/* top bar: Sign in and Settings */
+.topbar .brand{min-width:0;flex:0 1 auto}.brand i{flex:none}#brandT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.topbar .row{flex:none}
+#topIn{background:var(--violet);border-color:var(--violet);color:#fff}:root[data-theme="dark"] #topIn{color:#16233a}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #topIn{color:#16233a}}
+body.atcover .brand{visibility:hidden}
+@media (max-width:600px){.topbar #topIn{font-size:15px;padding-inline:14px}body.atcover #topIn .tl{display:inline}}
+/* Settings panel */
+.setsec{display:grid;gap:10px;padding:14px 0;border-top:2px solid var(--line)}.setsec:first-child{border-top:0;padding-top:8px}.setsec h3{margin:0!important}.setsec p{margin:0!important}
+.setrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.setrow>span{min-width:0;overflow-wrap:anywhere}
+.setsec label.setvol{display:grid;gap:4px;font-weight:800}.setsec label.setvol input{width:100%}.setsec label.setvol span span{float:right;font-weight:700}
+.setseg{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);border-radius:12px;overflow:hidden}.setseg button{font:800 15px var(--body);border:0;border-left:2px solid var(--ink);background:var(--surface);color:var(--ink);min-height:42px;cursor:pointer}.setseg button:first-child{border-left:0}.setseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.setlinks{display:flex;flex-wrap:wrap;gap:8px}.setlinks .btn{text-decoration:none;display:inline-flex;align-items:center}
+/* cover page, shown until someone signs in or plays as a guest */
+.cover{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"t s" "g s" "n s";grid-template-rows:1fr auto 1fr;gap:20px 36px;align-items:center;padding:14px 0 30px}
+.co-t{grid-area:t;align-self:end}.co-t .st-title{font-size:clamp(3rem,8vw,5.2rem)}.co-t .st-title .w{display:block}.co-t p{margin:12px 0 0;font:700 1.15rem/1.4 var(--body);color:var(--muted)}
+.co-g{grid-area:g;justify-self:start;font-size:1.15rem;padding:12px 26px;min-height:54px}
+.co-n{grid-area:n;align-self:start;margin:0;color:var(--muted);font-size:.95rem;max-width:36ch}.co-n .co-err{display:block;color:var(--bad);font-weight:800;margin-bottom:6px}.co-n .co-err:empty{display:none}
+.co-s{grid-area:s;min-width:0;display:grid;gap:12px;margin:0}
+.co-clip{aspect-ratio:640/524;border-radius:18px;overflow:hidden;background:#e4f2ef}.co-clip video,.co-clip img{width:100%;height:100%;object-fit:contain;display:block}
+.co-clip.k-carnival,.co-th.k-carnival{background:#9adba6}.co-clip.k-s3-sonar,.co-th.k-s3-sonar{background:#041c1f}.co-clip.k-s1-bouncer,.co-th.k-s1-bouncer{background:#2f2a63}.co-clip.k-am-drone{background:#8cc8e8}
+.co-cap{min-height:3.4em}.co-cap b{font:700 1.25rem/1.2 var(--display)}.co-cap small{margin-left:8px;color:var(--muted);font:700 .95rem var(--body)}.co-cap span{display:block;color:var(--muted)}
+.co-ths{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.co-th{aspect-ratio:1;padding:0;border:2.5px solid var(--line);border-radius:12px;overflow:hidden;background:#e4f2ef;cursor:pointer}.co-th img{width:100%;height:100%;object-fit:contain;display:block}.co-th[aria-pressed=true]{border-color:var(--violet);box-shadow:0 0 0 2px var(--violet)}
+@media (max-width:760px){.cover{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "s" "g" "n";grid-template-rows:none;gap:14px;padding-top:0}.co-t{text-align:center}.co-t .st-title{font-size:clamp(2.5rem,12vw,4rem)}.co-t .st-title .w{display:inline}.co-t p{margin-top:6px;font-size:1rem}.co-g{justify-self:stretch}.co-n{max-width:none;text-align:center}.co-ths{gap:6px}.co-th{border-radius:9px}}
 </style>
 
 <canvas id="bgfx" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="app">
   <div class="topbar">
-    <a class="brand" href="#start" title="Back to the start screen"><i>+</i>Maths Arcade</a>
-    <div class="row" style="gap:8px"><button class="btn" id="aboutBtn" aria-expanded="false" aria-controls="aboutPanel" title="What is Maths Arcade?">ℹ️<span class="tl"> About</span></button><button class="btn" id="theme">🌓 Theme: auto</button><button class="btn" id="music" aria-pressed="true" hidden style="display:none">♪ Music: on</button><button class="btn" id="mute" aria-pressed="true" hidden style="display:none">🔊 Sound effects: on</button><span style="position:relative"><button class="btn" id="vol" aria-expanded="false" aria-controls="volPanel" title="Set how loud the music and sound effects are, or turn them off">🔊<span class="tl"> Sound</span></button>
-      <div id="volPanel" hidden style="position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:min(280px,86vw);background:var(--surface);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:14px 16px;box-shadow:0 6px 0 var(--ink);display:grid;gap:10px;text-align:left">
-        <label style="display:grid;gap:4px;font-weight:800"><span>♪ Music <span id="vol_mv" style="float:right;font-weight:700"></span></span><input type="range" id="vol_m" min="0" max="150" step="5" style="width:100%"></label>
-        <label style="display:grid;gap:4px;font-weight:800"><span>🔊 Sound effects <span id="vol_sv" style="float:right;font-weight:700"></span></span><input type="range" id="vol_s" min="0" max="150" step="5" style="width:100%"></label>
-        <small style="color:var(--muted)">Slide to 0 to turn it off. 100% is the normal loudness.</small></div></span></div>
+    <a class="brand" href="#start" title="Back to the start screen"><i>+</i><span id="brandT">Maths Arcade</span></a>
+    <div class="row" style="gap:8px"><button class="btn" id="topIn">Sign in<span class="tl"> with Google</span></button><button class="btn" id="setBtn" aria-haspopup="dialog" aria-controls="setPanel" aria-label="Settings">⚙️<span class="tl"> Settings</span></button><button id="music" hidden style="display:none"></button><button id="mute" hidden style="display:none"></button></div>
   </div>
   <main id="view"></main>
+  <div class="aboutpanel" id="setPanel" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="aboutcard" style="max-width:460px"><div class="abouthead"><h2 id="setTitle">⚙️ Settings</h2><button class="btn" id="setX" aria-label="Close">✕</button></div>
+      <div class="aboutbody">
+        <section class="setsec" id="setAcc"></section>
+        <section class="setsec"><h3>Sound</h3>
+          <label class="setvol"><span>♪ Music <span id="vol_mv"></span></span><input type="range" id="vol_m" min="0" max="150" step="5"></label>
+          <label class="setvol"><span>🔊 Sound effects <span id="vol_sv"></span></span><input type="range" id="vol_s" min="0" max="150" step="5"></label>
+          <small style="color:var(--muted)">Slide to 0 to turn it off. 100% is the normal loudness.</small></section>
+        <section class="setsec"><h3>Colours</h3><div class="setseg" id="theme" role="group" aria-label="Colours"><button data-t="auto">Same as device</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div></section>
+        <section class="setsec"><h3>More</h3><div class="setlinks"><a class="btn" href="#carnival/board">🏆 Champions</a><a class="btn" href="#carnival">🎪 Sticker Carnival</a><button class="btn" id="aboutBtn" aria-expanded="false" aria-controls="aboutPanel">ℹ️ About Maths Arcade</button></div></section>
+      </div>
+    </div>
+  </div>
   <div class="aboutpanel" id="aboutPanel" hidden role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <div class="aboutcard"><div class="abouthead"><h2 id="aboutTitle">ℹ️ About Maths Arcade</h2><button class="btn" id="aboutX" aria-label="Close">✕</button></div>
       <div class="aboutbody">

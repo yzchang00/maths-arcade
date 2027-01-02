@@ -150,8 +150,8 @@ $('music').onclick=()=>{ac();setMusic(!MUSIC.on)};
 addEventListener('pointerdown',()=>{const c=ac();if(c&&c.state!=='running')c.resume().then(()=>playMusic(musicKey()));else playMusic(musicKey())},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic();else if(AC&&AC.state==='running')playMusic(musicKey())});
 setMusic(MUSIC.on);
-/* volume panel: two sliders, remembered on this device */
-(()=>{const btn=$('vol'),pn=$('volPanel');if(!btn||!pn)return;
+/* two volume sliders in Settings, remembered on this device */
+(()=>{if(!$('vol_m'))return;
   const pct=v=>v<=0?'Off':Math.round(v*100)+'%';
   /* the old on/off buttons are gone: anyone who had switched music or sound effects off now has that slider at 0 */
   try{if(!MUSIC.on){VOL.m=0;localStorage.setItem('arcVol_m','0');setMusic(true)}if(muted){VOL.s=0;localStorage.setItem('arcVol_s','0');setMute(false)}}catch(e){}
@@ -159,7 +159,5 @@ setMusic(MUSIC.on);
     if(k==='m'&&MUSIC.gain&&AC){try{MUSIC.gain.gain.cancelScheduledValues(AC.currentTime);MUSIC.gain.gain.setTargetAtTime(Math.max(.0001,songLvl()*v),AC.currentTime,.05)}catch(e){}}
     if(k==='s'){if(SFXBUS)SFXBUS.gain.value=v;if(!quiet)sfx.pop()}};
   ['m','s'].forEach(k=>{const r=$('vol_'+k);r.value=Math.round(VOL[k]*100);$('vol_'+k+'v').textContent=pct(VOL[k]);r.oninput=()=>set(k,r.value/100,true);r.onchange=()=>set(k,r.value/100)});
-  btn.onclick=e=>{e.stopPropagation();ac();pn.hidden=!pn.hidden;btn.setAttribute('aria-expanded',String(!pn.hidden))};
-  pn.onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{pn.hidden=true;btn.setAttribute('aria-expanded','false')});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')pn.hidden=true})})();
+})();
 window.MUSICREADY=true;

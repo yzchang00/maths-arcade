@@ -2,7 +2,7 @@
    Two more booths for the Sticker Carnival (24-carnival.js). They work exactly like the Duck Pond and the Claw Catcher:
    a go costs 5 tokens and counts towards the 3 goes a day (or uses the booth's one free practice go from Qubi),
    the server's time stamp on the go picks the sticker, and a repeat turns into 1 Glitter.
-   Ring Toss: drag the ring up towards a bottle and let go; it floats over and settles on the bottle. Lucky Dip: a ball machine. Start mixes the balls, Ball Drop rolls one out into the tray, and it opens to show the sticker.
+   Ring Toss: drag the ring up towards a bottle and let go (or tap a bottle); it floats over and settles on the bottle. Lucky Dip: a ball machine. Start mixes the balls, Ball Drop rolls one out into the tray, and it opens to show the sticker.
    Kept calm on purpose: slow, smooth movement, no flashing, and soft, quiet sounds (sine and triangle tones only). */
 (()=>{
 const K=window.CARNK;if(!K)return;
@@ -14,6 +14,7 @@ const CSS=`
 .st-stage .pick:focus{outline:none}
 .st-stage .pick:hover,.st-stage .pick:focus-visible{transform:translateY(-4px);filter:drop-shadow(0 0 5px #fff);outline:none}
 .st-stage.closed{filter:grayscale(.6) brightness(.88)}.st-stage.closed .pick,.st-stage.busy .pick{cursor:default;pointer-events:none}
+#cvRing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#cvRing .bot{cursor:pointer}#cvRing.closed .bot,#cvRing.busy .bot{cursor:default}
 .st-stage .won{filter:drop-shadow(0 0 8px #fff6c8) drop-shadow(0 0 3px #ffd23f)}
 .st-stage .spark{opacity:0}
 .st-help{font-size:.85rem;text-align:center;color:var(--muted)}
@@ -87,7 +88,7 @@ function ringStage(){let stripes='';for(let i=0;i<10;i++)stripes+=`<rect x="${i*
       <circle cx="${RX}" cy="${RY}" r="30" fill="transparent"/>
       <g id="rtRingG" transform="translate(${RX} ${RY}) scale(1.35)"><ellipse id="rtRingE" cx="0" cy="0" rx="17" ry="6" fill="none" stroke="#16233a" stroke-width="7.5"/><ellipse id="rtRingC" cx="0" cy="0" rx="17" ry="6" fill="none" stroke="${ringCol()}" stroke-width="4.5"/></g></g></svg>`}
 function ringView(){css();
-  K.V().innerHTML=boothShell('cvRing','Ring Toss','var(--teal)','Throw the ring onto a bottle. Every ring lands, and every ring wins a sticker.',ringStage(),'Drag the ring up towards a bottle and let go. Pull further to reach the back row.');
+  K.V().innerHTML=boothShell('cvRing','Ring Toss','var(--teal)','Throw the ring onto a bottle. Every ring lands, and every ring wins a sticker.',ringStage(),'Drag the ring up towards a bottle and let go. Pull further to reach the back row. You can also just tap a bottle.');
   K.wireGuest();wireThrow();stageState('ring','cvRing','Every go gives a sticker, and a repeat becomes 1 Glitter.')}
 /* aiming: the pupil pulls the ring up; the direction picks the column and a longer pull reaches the back row.
    The ring always lands on the bottle nearest to where they aimed (the sticker is decided by the server, not the throw). */
@@ -100,21 +101,27 @@ function showAim(i){const t=$q('rtTarget'),a=$q('rtAim');if(!t)return;if(i==null
 function wireThrow(){const box=$q('cvRing');if(!box)return;const svg=box.querySelector('svg'),ring=$q('rtRing'),pad=$q('rtPad');
   const pt=e=>{const m=svg.getScreenCTM().inverse(),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(m)};
   let drag=null;
-  const start=e=>{if(!K.canGo('ring')||ST.busy)return;e.preventDefault();const p=pt(e);drag={x:p.x,y:p.y,i:null,id:e.pointerId};try{e.target.setPointerCapture(e.pointerId)}catch(_){}SND.tap()};
+  const rest=()=>{drag=null;showAim(null);$q('rtRingG').setAttribute('transform',`translate(${RX} ${RY}) scale(1.35)`)};
+  /* iPhones and iPads ignore touch-action on shapes inside an SVG (WebKit bug 200610): the page scrolled and the throw was cancelled.
+     Stopping the touch itself keeps the page still while the ring is held. The bottles above the counter still scroll the page. */
+  [ring,pad].forEach(el=>el.addEventListener('touchstart',e=>{if(K.canGo('ring')&&!ST.busy&&e.cancelable)e.preventDefault()},{passive:false}));
+  const start=e=>{if(!K.canGo('ring')||ST.busy||drag)return;e.preventDefault();const p=pt(e);drag={x:p.x,y:p.y,i:null,id:e.pointerId};try{e.target.setPointerCapture(e.pointerId)}catch(_){}SND.tap()};
   const move=e=>{if(!drag||e.pointerId!==drag.id)return;const p=pt(e),dx=p.x-drag.x,dy=p.y-drag.y,g=$q('rtRingG');
     /* the ring follows the finger a little, like it is being held */
     const ox=Math.max(-24,Math.min(24,dx*.25)),oy=Math.max(-16,Math.min(10,dy*.25));g.setAttribute('transform',`translate(${RX+ox} ${RY+oy}) scale(1.35)`);
     if(dy>-18){drag.i=null;showAim(null);return}
     drag.i=nearest(RX+dx*2.2,RY+dy*2.2);showAim(drag.i)};
-  const end=e=>{if(!drag||e.pointerId!==drag.id)return;const i=drag.i;drag=null;showAim(null);$q('rtRingG').setAttribute('transform',`translate(${RX} ${RY}) scale(1.35)`);
+  const end=e=>{if(!drag||e.pointerId!==drag.id)return;move(e);   /* a quick flick may end before any move was reported */
+    const p=pt(e),tap=Math.hypot(p.x-drag.x,p.y-drag.y)<8?BOT.findIndex(b=>Math.abs(p.x-b.x)<17&&p.y>b.y-62&&p.y<b.y+4):-1,i=tap<0?drag.i:tap;rest();
     if(i==null){K.canGo('ring')&&hint();return}toss(i)};
-  [ring,pad].forEach(el=>{el.addEventListener('pointerdown',start);el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',e=>{drag=null;showAim(null)})});
+  [ring,pad].forEach(el=>{el.addEventListener('pointerdown',start);el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)rest()})});
+  svg.querySelectorAll('.bot').forEach(g=>g.addEventListener('click',()=>{if(K.canGo('ring')&&!ST.busy)toss(+g.dataset.i)}));
   ring.addEventListener('focus',()=>{if(K.canGo('ring')&&!ST.busy)showAim(aimI)});ring.addEventListener('blur',()=>showAim(null));
   ring.addEventListener('keydown',e=>{if(!K.canGo('ring')||ST.busy)return;
     const order=[0,4,1,5,2,6,3];let k=order.indexOf(aimI);   /* left to right across both rows */
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();k=Math.max(0,Math.min(6,k+(e.key==='ArrowLeft'?-1:1)));aimI=order[k];showAim(aimI);SND.tap()}
     if(e.key==='Enter'||e.key===' '){e.preventDefault();showAim(null);toss(aimI)}})}
-function hint(){const h=$q('cvRing')&&$q('cvRing').parentNode.querySelector('.st-help');if(!h)return;h.innerHTML='<b>Pull the ring upwards</b>, towards the bottle you want, then let go.'}
+function hint(){const h=$q('cvRing')&&$q('cvRing').parentNode.querySelector('.st-help');if(!h)return;h.innerHTML='<b>Pull the ring upwards</b>, towards the bottle you want, then let go. Or just tap a bottle.'}
 function toss(i){const b=BOT[i];
   play('ring',async()=>{$q('cvRing').classList.add('busy');
     const ring=$q('rtRingG'),e1=$q('rtRingE'),e2=$q('rtRingC'),g=$q('cvRing').querySelector(`.bot[data-i="${i}"]`);

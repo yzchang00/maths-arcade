@@ -49,6 +49,8 @@ const css=`
 .imSearch kbd{font:800 12px var(--body,system-ui);border:2px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--muted)}
 .imSearch .imCount{font:800 13px var(--body,system-ui);color:var(--muted);white-space:nowrap}
 .imSurprise{font:800 14px var(--body,system-ui);border:0;border-radius:999px;padding:8px 14px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#5f50ec,#ef5240);white-space:nowrap}
+/* keep the home pages inside a phone screen */
+.app{grid-template-columns:minmax(0,1fr)}#view>*,.imSearch,.imSearch input{min-width:0;max-width:100%}@media(max-width:480px){.imSearch kbd{display:none}.imSearch{padding-inline:12px}.imSurprise{padding:8px 11px;font-size:13px}}
 .imSurprise:hover{filter:brightness(1.1)}
 .strand.imEmpty{display:none}
 /* feedback */
@@ -58,7 +60,7 @@ const css=`
 #imVig.b{box-shadow:inset 0 0 120px 30px rgba(222,63,70,.55);opacity:1;transition:opacity .05s}
 .imShake{animation:imShake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes imShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-8px)}40%,60%{transform:translateX(8px)}}
-#imStreak{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translate(-50%,140%);z-index:9999;pointer-events:none;
+#imStreak{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translate(-50%,calc(100% + 40px));z-index:9999;pointer-events:none;
   font:700 18px var(--display,system-ui);color:#fff;background:linear-gradient(135deg,#ef5240,#ffb81f);padding:10px 20px;border-radius:999px;
   box-shadow:0 10px 30px -8px rgba(239,82,64,.7);transition:transform .45s cubic-bezier(.3,1.6,.5,1);display:flex;gap:10px;align-items:center;white-space:nowrap;max-width:calc(100vw - 32px);box-sizing:border-box}
 @media (max-width:420px){#imStreak{font-size:15px;padding:8px 14px;gap:8px}#imStreak .m{width:56px}}

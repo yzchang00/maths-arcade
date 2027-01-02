@@ -100,8 +100,8 @@ function qhWhich(pick){if(!pick&&qhWhere().home==='start')return qhSay('Which le
 function qhList(lv,ids,pick){qhSay(`Pick a topic you're learning in class, or one you found hard:`,ids.map(id=>[`${esc(GAMES[id].title)} <small>${esc(GAMES[id].topic||'')}</small>`,()=>{qhClose();location.hash=id}]).concat([['← Other areas',()=>qhWhich(pick)]]))}
 function qhLv(){const w=qhWhere();if(w.home==='start')return qhSay(QLEVELS.pri.replace('<b>Easy</b>','<b>Primary:</b> <b>Easy</b>')+'<br><br><b>Secondary:</b> '+QLEVELS.sec,[qhBack()]);const s=w.G?!!w.G.sec:w.home==='sec';qhSay(QLEVELS[s?'sec':'pri'],[qhBack()])}
 function qhSave(){const u=window.ARCB&&window.ARCB.user;
-  qhSay(u?'You\'re signed in, so your scores are saved and you can be on the leaderboard. Your teacher can see how you did in each game, to help you improve.':'Right now you\'re playing as a <b>guest</b>, so scores aren\'t saved. Tap <b>Sign in with Google</b> at the top of the home page to make a profile: your scores are saved and you can join the leaderboard.',[qhBack()])}
-function qhSound(){qhSay('Tap <b>🔊 Sound</b> at the top right. Slide <b>Music</b> and <b>Sound effects</b> separately, all the way left to turn them off.',[qhBack()])}
+  qhSay(u?'You\'re signed in, so your scores are saved and you can be on the leaderboard. Your teacher can see how you did in each game, to help you improve.':'Right now you\'re playing as a <b>guest</b>, so scores aren\'t saved. Tap <b>Sign in with Google</b> at the top right to make a profile: your scores are saved and you can join the leaderboard.',[qhBack()])}
+function qhSound(){qhSay('Tap <b>⚙️ Settings</b> at the top right. Under Sound, slide <b>Music</b> and <b>Sound effects</b> separately, all the way left to turn them off.',[qhBack()])}
 function qhClose(){qhOpen=false;const p=$('qhPanel');if(p)p.hidden=true;const b=$('qhBtn');if(b)b.setAttribute('aria-expanded','false')}
 function qhToggle(){if(qhOpen)return qhClose();qhOpen=true;$('qhPanel').hidden=false;$('qhBtn').setAttribute('aria-expanded','true');
   const w=qhWhere();if(w.G&&qhInRound()&&ctx.mode==='solo'){if(qhHint&&qhPick===ctx.r+':'+ctx.try+':'+ctx.id)qhNextHint(true);else qhStuckMenu()}else qhMenu()}
@@ -208,5 +208,4 @@ async function fbSend(){const out=$('fbMsgOut'),msg=($('fbMsg').value||'').trim(
 (function(){const p=$('aboutPanel'),b=$('aboutBtn');if(!p||!b)return;document.body.appendChild(p); /* above everything, including Ask Qubi */const set=on=>{p.hidden=!on;b.setAttribute('aria-expanded',on);if(on)$('aboutX').focus();else b.focus()};
   b.onclick=()=>{sfx.tap&&sfx.tap();set(p.hidden)};$('aboutX').onclick=()=>set(false);p.addEventListener('click',e=>{if(e.target===p)set(false)});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!p.hidden)set(false)})})();
-/* after the Primary or Secondary page is drawn, offer the guest / sign-in choice once */
-(function(){const h0=hub,s0=secView;hub=function(){const r=h0.apply(this,arguments);arcAsk();return r};secView=function(){const r=s0.apply(this,arguments);arcAsk();return r}})();
+
