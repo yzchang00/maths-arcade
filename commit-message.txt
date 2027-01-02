@@ -1,0 +1,17 @@
+SUMMARY
+Add cover page with Google sign-in at the top right, and a Settings panel
+
+DESCRIPTION
+New
+- Cover page for visitors who have not signed in: Maths Arcade, short clips of eight real games, and "Play as a guest".
+- Sign in with Google at the top right. After signing in, the start screen opens with "Welcome, NAME" at the top left.
+- Settings (top right): nickname and class, sign out, music and sound effects, light or dark, Champions, Sticker Carnival, About.
+- The row with nickname, Champions, Carnival, Saved and Sign out is gone from the Primary and Secondary pages.
+
+Fixed
+- A pupil's very first Google sign-in on a device looked as if it had failed until the page was reloaded.
+- If saved progress failed to load, the device's copy could replace it. It is now loaded and merged first.
+- The Primary and Secondary pages were wider than a phone screen.
+
+Includes everything in cut-touch-or-miss.zip, ring-toss-phone-fix.zip and admin-views.zip.
+After committing: firebase deploy --only hosting,firestore:rules --project maths-arcade-7f692
